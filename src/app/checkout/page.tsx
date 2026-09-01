@@ -1,0 +1,238 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-context";
+import { useRequireSession } from "@/components/auth/require-session";
+import { AuthRedirecting } from "@/components/auth/auth-redirecting";
+import { getCheckoutSummariesAction, type CheckoutSummary } from "@/lib/actions/checkout";
+import { checkoutAction } from "@/lib/actions/purchase";
+import { checkoutCart, paymentQueue } from "@/lib/cart";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCurrencyBRL } from "@/lib/format";
+
+const schema = z.object({
+  buyerName: z.string().min(2, "Informe seu nome completo."),
+  buyerEmail: z.string().min(1, "Informe seu e-mail.").email("E-mail inválido."),
+  buyerCpfCnpj: z
+    .string()
+    .min(1, "Informe seu CPF ou CNPJ.")
+    .refine((v) => {
+      const digits = v.replace(/\D/g, "");
+      return digits.length === 11 || digits.length === 14;
+    }, "CPF ou CNPJ inválido."),
+  buyerPhone: z.string().min(8, "Informe um telefone válido."),
+  buyerAddress: z.string().min(2, "Informe o endereço."),
+  buyerAddressNumber: z.string().min(1, "Informe o número."),
+  buyerPostalCode: z.string().min(8, "Informe o CEP."),
+  buyerProvince: z.string().min(2, "Informe o bairro."),
+});
+
+type FormValues = z.infer<typeof schema>;
+
+export default function CheckoutPage() {
+  const session = useRequireSession();
+  const router = useRouter();
+  const { session: authSession } = useAuth();
+
+  const [summaries, setSummaries] = useState<CheckoutSummary[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const cart = checkoutCart.read();
+    if (!cart || cart.length === 0) {
+      setLoadError("Não encontramos nenhuma reserva em andamento. Volte ao evento e escolha seus ingressos.");
+      return;
+    }
+    getCheckoutSummariesAction(cart).then((result) => {
+      if (!result.ok) {
+        setLoadError(result.message);
+        return;
+      }
+      setSummaries(result.data);
+    });
+  }, []);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { buyerName: authSession?.name ?? "", buyerEmail: authSession?.email ?? "" },
+  });
+
+  if (!session) return <AuthRedirecting />;
+
+  async function onSubmit(values: FormValues) {
+    if (!summaries || summaries.length === 0) return;
+
+    setIsSubmitting(true);
+    const results = await Promise.all(
+      summaries.map((summary) =>
+        checkoutAction({
+          reservationId: summary.reservationId,
+          userId: session!.userId,
+          ...values,
+          buyerCpfCnpj: values.buyerCpfCnpj.replace(/\D/g, ""),
+          buyerPostalCode: values.buyerPostalCode.replace(/\D/g, ""),
+        }).then((result) => ({ summary, result }))
+      )
+    );
+    setIsSubmitting(false);
+
+    const confirmed: string[] = [];
+    for (const { summary, result } of results) {
+      if (result.ok) {
+        confirmed.push(summary.reservationId);
+      } else {
+        toast.error(`${summary.ticketTypeName}: ${result.message}`);
+      }
+    }
+
+    if (confirmed.length === 0) return;
+
+    checkoutCart.clear();
+    paymentQueue.write(confirmed);
+    router.push("/checkout/processando");
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <p className="text-destructive">{loadError}</p>
+        <Button variant="outline" className="mt-4" asChild>
+          <Link href="/">Voltar ao catálogo</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  if (!summaries) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  const total = summaries.reduce((sum, s) => sum + Number(s.unitPrice) * s.quantity, 0);
+  const eventName = summaries[0]?.eventName;
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+      <h1 className="mb-6 text-2xl font-bold tracking-tight">Finalizar compra</h1>
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">Resumo</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-1 text-sm">
+          <p className="font-medium">{eventName}</p>
+          {summaries.map((summary) => (
+            <p key={summary.reservationId} className="flex justify-between text-muted-foreground">
+              <span>
+                {summary.ticketTypeName} · {summary.batchName} · {summary.quantity}x{" "}
+                {formatCurrencyBRL(summary.unitPrice)}
+              </span>
+              <span>{formatCurrencyBRL(Number(summary.unitPrice) * summary.quantity)}</span>
+            </p>
+          ))}
+          <p className="mt-2 flex justify-between border-t pt-2 font-medium">
+            <span>Subtotal</span>
+            <span>{formatCurrencyBRL(total)}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            A taxa de serviço é calculada no momento do pagamento e some ao total final.
+            {summaries.length > 1 &&
+              " Como são tipos de ingresso diferentes, o pagamento acontece em etapas — uma cobrança por tipo."}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Seus dados</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="buyerName">Nome completo</Label>
+              <Input id="buyerName" {...register("buyerName")} />
+              {errors.buyerName && <p className="text-sm text-destructive">{errors.buyerName.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="buyerEmail">E-mail</Label>
+              <Input id="buyerEmail" type="email" {...register("buyerEmail")} />
+              {errors.buyerEmail && <p className="text-sm text-destructive">{errors.buyerEmail.message}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="buyerCpfCnpj">CPF/CNPJ</Label>
+                <Input id="buyerCpfCnpj" {...register("buyerCpfCnpj")} />
+                {errors.buyerCpfCnpj && (
+                  <p className="text-sm text-destructive">{errors.buyerCpfCnpj.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="buyerPhone">Telefone</Label>
+                <Input id="buyerPhone" {...register("buyerPhone")} />
+                {errors.buyerPhone && <p className="text-sm text-destructive">{errors.buyerPhone.message}</p>}
+              </div>
+            </div>
+            <div className="grid grid-cols-[1fr_auto] gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="buyerAddress">Endereço</Label>
+                <Input id="buyerAddress" {...register("buyerAddress")} />
+                {errors.buyerAddress && (
+                  <p className="text-sm text-destructive">{errors.buyerAddress.message}</p>
+                )}
+              </div>
+              <div className="w-24 space-y-2">
+                <Label htmlFor="buyerAddressNumber">Número</Label>
+                <Input id="buyerAddressNumber" {...register("buyerAddressNumber")} />
+                {errors.buyerAddressNumber && (
+                  <p className="text-sm text-destructive">{errors.buyerAddressNumber.message}</p>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="buyerProvince">Bairro</Label>
+                <Input id="buyerProvince" {...register("buyerProvince")} />
+                {errors.buyerProvince && (
+                  <p className="text-sm text-destructive">{errors.buyerProvince.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="buyerPostalCode">CEP</Label>
+                <Input id="buyerPostalCode" {...register("buyerPostalCode")} />
+                {errors.buyerPostalCode && (
+                  <p className="text-sm text-destructive">{errors.buyerPostalCode.message}</p>
+                )}
+              </div>
+            </div>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full bg-cta text-cta-foreground shadow-md shadow-cta/30 hover:bg-cta/90"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "Enviando..." : "Ir para pagamento"}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

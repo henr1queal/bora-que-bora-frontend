@@ -1,0 +1,173 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { Loader2 } from "lucide-react";
+import { useRequireSession } from "@/components/auth/require-session";
+import { AuthRedirecting } from "@/components/auth/auth-redirecting";
+import { listMyOrders, requestRefund } from "@/lib/api/core-client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { formatCurrencyBRL, formatDateTime, formatOrderStatus } from "@/lib/format";
+import type { OrderOutput, OrderStatus, Page } from "@/lib/types";
+
+const STATUS_VARIANT: Record<OrderStatus, "default" | "secondary" | "destructive" | "outline"> = {
+  PENDING: "outline",
+  PAID: "default",
+  FAILED: "destructive",
+  REFUNDED: "secondary",
+  CANCELLED: "secondary",
+  REFUND_FAILED: "destructive",
+};
+
+export default function OrdersPage() {
+  const session = useRequireSession();
+  const [pageData, setPageData] = useState<Page<OrderOutput> | null>(null);
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [refundingId, setRefundingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    setLoading(true);
+    listMyOrders(page, 10).then((result) => {
+      setLoading(false);
+      if (result.ok) setPageData(result.data);
+    });
+  }, [session, page]);
+
+  async function handleRefund(orderId: string) {
+    setRefundingId(orderId);
+    const result = await requestRefund(orderId);
+    setRefundingId(null);
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    toast.success("Estorno solicitado. Você será notificado quando for concluído.");
+    listMyOrders(page, 10).then((r) => {
+      if (r.ok) setPageData(r.data);
+    });
+  }
+
+  if (!session) return <AuthRedirecting />;
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <h1 className="mb-6 text-2xl font-bold tracking-tight">Meus pedidos</h1>
+
+      {loading && !pageData ? (
+        <div className="flex justify-center py-16">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : !pageData || pageData.content.length === 0 ? (
+        <div className="rounded-xl border border-dashed py-16 text-center text-muted-foreground">
+          Você ainda não tem pedidos.
+          <div className="mt-4">
+            <Button variant="outline" asChild>
+              <Link href="/">Ver eventos</Link>
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {pageData.content.map((order) => (
+            <div key={order.id} className="rounded-xl border bg-card p-4 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
+                  <p className="font-medium">
+                    {order.quantity}x ingresso · {formatCurrencyBRL(order.totalAmount)}
+                  </p>
+                </div>
+                <Badge variant={STATUS_VARIANT[order.status]}>{formatOrderStatus(order.status)}</Badge>
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-muted-foreground sm:grid-cols-4">
+                <div>
+                  <dt className="text-xs uppercase">Subtotal</dt>
+                  <dd>{formatCurrencyBRL(order.subtotalAmount)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase">Taxa de serviço</dt>
+                  <dd>{formatCurrencyBRL(order.serviceFeeAmount)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase">Total</dt>
+                  <dd className="font-medium text-foreground">{formatCurrencyBRL(order.totalAmount)}</dd>
+                </div>
+                {order.status === "PENDING" && order.paymentUrl && (
+                  <div className="flex items-end">
+                    <Button size="sm" asChild className="bg-cta text-cta-foreground hover:bg-cta/90">
+                      <a href={order.paymentUrl}>Pagar agora</a>
+                    </Button>
+                  </div>
+                )}
+              </dl>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <Link href={`/eventos/${order.eventId}`} className="text-sm text-primary hover:underline">
+                  Ver evento
+                </Link>
+                {order.status === "PAID" && (
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button size="sm" variant="outline" disabled={refundingId === order.id}>
+                        Solicitar estorno
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Solicitar estorno deste pedido?</DialogTitle>
+                        <DialogDescription>
+                          O estorno é processado de forma assíncrona. Só é possível dentro do prazo (até
+                          7 dias da compra, ou até 48h antes do evento se ele acontecer antes disso).
+                        </DialogDescription>
+                      </DialogHeader>
+                      <DialogFooter>
+                        <Button
+                          variant="destructive"
+                          onClick={() => handleRefund(order.id)}
+                          disabled={refundingId === order.id}
+                        >
+                          {refundingId === order.id ? "Solicitando..." : "Sim, solicitar estorno"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {pageData && pageData.totalPages > 1 && (
+        <div className="mt-6 flex items-center justify-center gap-3">
+          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+            Anterior
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Página {page + 1} de {pageData.totalPages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pageData.last}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Próxima
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

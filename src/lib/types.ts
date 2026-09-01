@@ -1,0 +1,108 @@
+// Tipos espelhando os DTOs do core-api / tickets-api (../worldcup-tickets).
+// Mantenha em sincronia manualmente — não há geração automática de client hoje.
+
+export const BRAZILIAN_STATES = [
+  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS",
+  "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC",
+  "SP", "SE", "TO",
+] as const;
+
+export type BrazilianState = (typeof BRAZILIAN_STATES)[number];
+
+export const BRAZILIAN_STATE_NAMES: Record<BrazilianState, string> = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia",
+  CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás",
+  MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul",
+  MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná",
+  PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte",
+  RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina",
+  SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
+};
+
+export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED";
+export type BatchStatus = "SCHEDULED" | "ACTIVE" | "SOLD_OUT" | "CLOSED";
+export type OrderStatus =
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "REFUNDED"
+  | "CANCELLED"
+  | "REFUND_FAILED";
+
+export interface Page<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number; // página atual, 0-indexed
+  size: number;
+  first: boolean;
+  last: boolean;
+}
+
+export interface CompanyOutput {
+  id: string;
+  ownerUserId: string;
+  name: string;
+  document: string;
+  contactEmail: string;
+  contactPhone: string;
+  asaasWalletId: string | null;
+}
+
+export interface EventOutput {
+  id: string;
+  companyId: string;
+  name: string;
+  description: string; // HTML sanitizado no servidor
+  state: BrazilianState;
+  city: string;
+  street: string;
+  startsAt: string; // ISO instant
+  status: EventStatus;
+  imageUrl: string | null;
+  imageThumbnailUrl: string | null;
+}
+
+export interface TicketTypeOutput {
+  id: string;
+  eventId: string;
+  name: string;
+  displayOrder: number;
+}
+
+export interface BatchOutput {
+  id: string;
+  ticketTypeId: string;
+  name: string;
+  sequence: number;
+  price: string; // BigDecimal serializado como string
+  quantityTotal: number;
+  quantityAvailable: number;
+  status: BatchStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface OrderOutput {
+  id: string;
+  reservationId: string;
+  eventId: string;
+  ticketTypeId: string;
+  batchId: string;
+  quantity: number;
+  unitPrice: string;
+  subtotalAmount: string;
+  serviceFeeAmount: string;
+  totalAmount: string;
+  status: OrderStatus;
+  paymentUrl: string | null;
+  buyerName: string | null;
+  buyerEmail: string | null;
+  createdAt: string;
+}
+
+export interface BookingOutput {
+  reservationId: string;
+  batchId: string;
+  quantity: number;
+}
