@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { listMyOrders, requestRefund } from "@/lib/api/core-client";
+import { OrderTicketsList } from "@/components/order-tickets-list";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +37,7 @@ export default function OrdersPage() {
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refundingId, setRefundingId] = useState<string | null>(null);
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!session) return;
@@ -114,9 +116,20 @@ export default function OrdersPage() {
                 )}
               </dl>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <Link href={`/eventos/${order.eventId}`} className="text-sm text-primary hover:underline">
-                  Ver evento
-                </Link>
+                <div className="flex items-center gap-3">
+                  <Link href={`/eventos/${order.eventId}`} className="text-sm text-primary hover:underline">
+                    Ver evento
+                  </Link>
+                  {order.status === "PAID" && (
+                    <button
+                      type="button"
+                      className="text-sm text-primary hover:underline"
+                      onClick={() => setExpandedOrderId(expandedOrderId === order.id ? null : order.id)}
+                    >
+                      {expandedOrderId === order.id ? "Ocultar ingressos" : "Ver ingressos"}
+                    </button>
+                  )}
+                </div>
                 {order.status === "PAID" && (
                   <Dialog>
                     <DialogTrigger asChild>
@@ -145,6 +158,11 @@ export default function OrdersPage() {
                   </Dialog>
                 )}
               </div>
+              {expandedOrderId === order.id && (
+                <div className="mt-3 border-t pt-3">
+                  <OrderTicketsList orderId={order.id} />
+                </div>
+              )}
             </div>
           ))}
         </div>

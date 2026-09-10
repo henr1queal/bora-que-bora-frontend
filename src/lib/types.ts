@@ -105,4 +105,28 @@ export interface BookingOutput {
   reservationId: string;
   batchId: string;
   quantity: number;
+  expiresAt: string;
+}
+
+export type TicketStatus = "VALID" | "USED" | "CANCELLED";
+
+export interface TicketOutput {
+  id: string;
+  orderId: string;
+  eventId: string;
+  sequenceInOrder: number;
+  code: string;
+  status: TicketStatus;
+  usedAt: string | null;
+}
+
+export type CompanyMemberRole = "STAFF";
+export type CompanyMemberStatus = "PENDING" | "ACTIVE";
+
+export interface CompanyMemberOutput {
+  id: string;
+  companyId: string;
+  email: string;
+  role: CompanyMemberRole;
+  status: CompanyMemberStatus;
 }

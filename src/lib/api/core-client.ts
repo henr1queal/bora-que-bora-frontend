@@ -5,11 +5,13 @@ import type { ApiResult } from "./result";
 import type {
   BatchOutput,
   BrazilianState,
+  CompanyMemberOutput,
   CompanyOutput,
   EventOutput,
   EventStatus,
   OrderOutput,
   Page,
+  TicketOutput,
   TicketTypeOutput,
 } from "../types";
 
@@ -177,6 +179,40 @@ export function listMyOrders(page = 0, size = 20): Promise<ApiResult<Page<OrderO
 
 export function requestRefund(orderId: string): Promise<ApiResult<void>> {
   return request<void>(`/orders/${orderId}/refund-request`, { method: "POST" });
+}
+
+export function listOrderTickets(orderId: string): Promise<ApiResult<TicketOutput[]>> {
+  return request<TicketOutput[]>(`/orders/${orderId}/tickets`);
+}
+
+/**
+ * Link direto (não passa por fetch) — o cookie HttpOnly de sessão vai junto na navegação normal do
+ * navegador mesmo entre portas diferentes, já que é SameSite=Lax e isso é uma navegação de topo.
+ */
+export function getTicketPdfUrl(ticketId: string): string {
+  const CORE_API_URL = process.env.NEXT_PUBLIC_CORE_API_URL;
+  if (!CORE_API_URL) {
+    throw new Error("Variável de ambiente NEXT_PUBLIC_CORE_API_URL não configurada (.env.local).");
+  }
+  return `${CORE_API_URL}/tickets/${ticketId}/pdf`;
+}
+
+// ---------- Portaria / equipe ----------
+
+export function checkinTicket(code: string): Promise<ApiResult<void>> {
+  return request<void>("/tickets/checkin", { method: "POST", body: { code } });
+}
+
+export function listCompanyMembers(companyId: string): Promise<ApiResult<CompanyMemberOutput[]>> {
+  return request<CompanyMemberOutput[]>(`/companies/${companyId}/members`);
+}
+
+export function inviteCompanyMember(companyId: string, email: string): Promise<ApiResult<CompanyMemberOutput>> {
+  return request<CompanyMemberOutput>(`/companies/${companyId}/members`, { method: "POST", body: { email } });
+}
+
+export function removeCompanyMember(companyId: string, memberId: string): Promise<ApiResult<void>> {
+  return request<void>(`/companies/${companyId}/members/${memberId}`, { method: "DELETE" });
 }
 
 export type { EventStatus };

@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, QrCode } from "lucide-react";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { CreateCompanyForm } from "@/components/producer/create-company-form";
 import { WalletAccountCard } from "@/components/producer/wallet-account-card";
+import { TeamMembersCard } from "@/components/producer/team-members-card";
 import { getCompany, listCompanyEvents } from "@/lib/api/core-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,23 @@ export default function ProducerDashboardPage() {
               <p>{company.contactPhone}</p>
             </div>
             <WalletAccountCard company={company} onChanged={() => load()} />
+          </CardContent>
+        </Card>
+      )}
+
+      {company && (
+        <Card className="mb-6">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-base">Equipe</CardTitle>
+            <Button asChild size="sm" variant="outline" className="gap-1.5">
+              <Link href="/painel/portaria">
+                <QrCode className="size-4" />
+                Validar ingressos
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <TeamMembersCard companyId={company.id} />
           </CardContent>
         </Card>
       )}
