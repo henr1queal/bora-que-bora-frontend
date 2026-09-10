@@ -12,6 +12,7 @@ export interface CartLineItem {
 
 export interface ReservedLineItem extends CartLineItem {
   reservationId: string;
+  expiresAt: string;
 }
 
 const CHECKOUT_CART_KEY = "bora-que-bora:checkout-cart";

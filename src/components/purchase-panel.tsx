@@ -91,6 +91,7 @@ export function PurchasePanel({
             batchId: result.data.batchId,
             quantity: result.data.quantity,
             reservationId: result.data.reservationId,
+            expiresAt: result.data.expiresAt,
           });
         } else {
           failures += 1;

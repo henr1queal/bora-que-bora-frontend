@@ -14,6 +14,7 @@ import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { getCheckoutSummariesAction, type CheckoutSummary } from "@/lib/actions/checkout";
 import { checkoutAction } from "@/lib/actions/purchase";
 import { checkoutCart, paymentQueue } from "@/lib/cart";
+import { ReservationCountdown } from "@/components/reservation-countdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,6 +48,7 @@ export default function CheckoutPage() {
   const [summaries, setSummaries] = useState<CheckoutSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [expired, setExpired] = useState(false);
 
   useEffect(() => {
     const cart = checkoutCart.read();
@@ -128,12 +130,18 @@ export default function CheckoutPage() {
 
   const total = summaries.reduce((sum, s) => sum + Number(s.unitPrice) * s.quantity, 0);
   const eventName = summaries[0]?.eventName;
+  const earliestExpiresAt = summaries.reduce(
+    (min, s) => (s.expiresAt < min ? s.expiresAt : min),
+    summaries[0].expiresAt
+  );
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <h1 className="mb-6 text-2xl font-bold tracking-tight">Finalizar compra</h1>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">Finalizar compra</h1>
 
-      <Card className="mb-6">
+      <ReservationCountdown expiresAt={earliestExpiresAt} onExpire={() => setExpired(true)} />
+
+      <Card className="my-6">
         <CardHeader>
           <CardTitle className="text-base">Resumo</CardTitle>
         </CardHeader>
@@ -226,9 +234,9 @@ export default function CheckoutPage() {
               type="submit"
               size="lg"
               className="w-full bg-cta text-cta-foreground shadow-md shadow-cta/30 hover:bg-cta/90"
-              disabled={isSubmitting}
+              disabled={isSubmitting || expired}
             >
-              {isSubmitting ? "Enviando..." : "Ir para pagamento"}
+              {expired ? "Reserva expirada" : isSubmitting ? "Enviando..." : "Ir para pagamento"}
             </Button>
           </form>
         </CardContent>

@@ -13,6 +13,7 @@ export interface CheckoutSummary {
   batchName: string;
   unitPrice: string;
   quantity: number;
+  expiresAt: string;
 }
 
 export interface CheckoutSummaryInput {
@@ -21,6 +22,7 @@ export interface CheckoutSummaryInput {
   ticketTypeId: string;
   batchId: string;
   quantity: number;
+  expiresAt: string;
 }
 
 async function loadSummary(input: CheckoutSummaryInput): Promise<CheckoutSummary> {
@@ -47,6 +49,7 @@ async function loadSummary(input: CheckoutSummaryInput): Promise<CheckoutSummary
     batchName: batch.name,
     unitPrice: batch.price,
     quantity: input.quantity,
+    expiresAt: input.expiresAt,
   };
 }
 
