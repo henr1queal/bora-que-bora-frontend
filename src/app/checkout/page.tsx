@@ -88,6 +88,7 @@ export default function CheckoutPage() {
           ...values,
           buyerCpfCnpj: values.buyerCpfCnpj.replace(/\D/g, ""),
           buyerPostalCode: values.buyerPostalCode.replace(/\D/g, ""),
+          buyerPhone: values.buyerPhone.replace(/\D/g, ""),
         }).then((result) => ({ summary, result }))
       )
     );
