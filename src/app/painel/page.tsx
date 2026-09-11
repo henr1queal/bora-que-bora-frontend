@@ -7,13 +7,12 @@ import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { CreateCompanyForm } from "@/components/producer/create-company-form";
 import { WalletAccountCard } from "@/components/producer/wallet-account-card";
-import { TeamMembersCard } from "@/components/producer/team-members-card";
-import { getCompany, listCompanyEvents } from "@/lib/api/core-client";
+import { getCompany, listCompanyEvents, listMyCompanyMemberships } from "@/lib/api/core-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDateLong } from "@/lib/format";
-import type { CompanyOutput, EventOutput, EventStatus } from "@/lib/types";
+import type { CompanyOutput, EventOutput, EventStatus, MyCompanyMembershipOutput } from "@/lib/types";
 
 const EVENT_STATUS_VARIANT: Record<EventStatus, "default" | "secondary" | "destructive"> = {
   DRAFT: "secondary",
@@ -32,17 +31,23 @@ export default function ProducerDashboardPage() {
 
   const [company, setCompany] = useState<CompanyOutput | null>(null);
   const [events, setEvents] = useState<EventOutput[] | null>(null);
+  const [memberships, setMemberships] = useState<MyCompanyMembershipOutput[] | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    if (!session?.companyId) return;
+    if (!session) return;
     setLoading(true);
-    const [companyResult, eventsResult] = await Promise.all([
-      getCompany(session.companyId),
-      listCompanyEvents(session.companyId),
-    ]);
-    if (companyResult.ok) setCompany(companyResult.data);
-    if (eventsResult.ok) setEvents(eventsResult.data.content);
+    if (session.companyId) {
+      const [companyResult, eventsResult] = await Promise.all([
+        getCompany(session.companyId),
+        listCompanyEvents(session.companyId),
+      ]);
+      if (companyResult.ok) setCompany(companyResult.data);
+      if (eventsResult.ok) setEvents(eventsResult.data.content);
+    } else {
+      const result = await listMyCompanyMemberships();
+      if (result.ok) setMemberships(result.data);
+    }
     setLoading(false);
   }, [session]);
 
@@ -53,6 +58,33 @@ export default function ProducerDashboardPage() {
   if (!session) return <AuthRedirecting />;
 
   if (!session.companyId) {
+    if (loading && memberships === null) {
+      return (
+        <div className="flex min-h-[50vh] items-center justify-center">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        </div>
+      );
+    }
+
+    if (memberships && memberships.length > 0) {
+      return (
+        <div className="mx-auto max-w-md px-4 py-16 text-center">
+          <h1 className="mb-3 text-2xl font-bold tracking-tight">Você faz parte da equipe de</h1>
+          <ul className="mb-6 space-y-1 text-muted-foreground">
+            {memberships.map((m) => (
+              <li key={m.companyId}>{m.companyName}</li>
+            ))}
+          </ul>
+          <Button asChild size="lg" className="gap-1.5">
+            <Link href="/painel/portaria">
+              <QrCode className="size-4" />
+              Validar ingressos
+            </Link>
+          </Button>
+        </div>
+      );
+    }
+
     return (
       <div className="mx-auto max-w-2xl px-4 py-10">
         <h1 className="mb-6 text-2xl font-bold tracking-tight">Área da produtora</h1>
@@ -84,23 +116,6 @@ export default function ProducerDashboardPage() {
               <p>{company.contactPhone}</p>
             </div>
             <WalletAccountCard company={company} onChanged={() => load()} />
-          </CardContent>
-        </Card>
-      )}
-
-      {company && (
-        <Card className="mb-6">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Equipe</CardTitle>
-            <Button asChild size="sm" variant="outline" className="gap-1.5">
-              <Link href="/painel/portaria">
-                <QrCode className="size-4" />
-                Validar ingressos
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <TeamMembersCard companyId={company.id} />
           </CardContent>
         </Card>
       )}

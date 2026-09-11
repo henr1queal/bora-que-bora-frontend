@@ -6,11 +6,11 @@ import { Loader2, Trash2, UserPlus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { inviteCompanyMember, listCompanyMembers, removeCompanyMember } from "@/lib/api/core-client";
+import { assignEventStaff, listEventStaff, removeEventStaff } from "@/lib/api/core-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { CompanyMemberOutput } from "@/lib/types";
+import type { EventStaffOutput } from "@/lib/types";
 
 const schema = z.object({
   email: z.string().min(1, "Informe o e-mail.").email("E-mail inválido."),
@@ -18,8 +18,8 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export function TeamMembersCard({ companyId }: { companyId: string }) {
-  const [members, setMembers] = useState<CompanyMemberOutput[] | null>(null);
+export function EventStaffCard({ eventId }: { eventId: string }) {
+  const [staff, setStaff] = useState<EventStaffOutput[] | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
@@ -30,18 +30,18 @@ export function TeamMembersCard({ companyId }: { companyId: string }) {
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   async function load() {
-    const result = await listCompanyMembers(companyId);
-    if (result.ok) setMembers(result.data);
+    const result = await listEventStaff(eventId);
+    if (result.ok) setStaff(result.data);
   }
 
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyId]);
+  }, [eventId]);
 
   async function onSubmit(values: FormValues) {
     setIsSubmitting(true);
-    const result = await inviteCompanyMember(companyId, values.email);
+    const result = await assignEventStaff(eventId, values.email);
     setIsSubmitting(false);
 
     if (!result.ok) {
@@ -50,26 +50,31 @@ export function TeamMembersCard({ companyId }: { companyId: string }) {
     }
 
     toast.success(
-      result.data.status === "ACTIVE"
-        ? "Adicionado à equipe."
-        : "Convite registrado — a pessoa entra pra equipe assim que criar a conta com esse e-mail."
+      result.data.memberStatus === "ACTIVE"
+        ? "Adicionado à equipe deste evento."
+        : "Convite enviado — a pessoa ganha acesso assim que criar a conta com esse e-mail."
     );
     reset();
     load();
   }
 
-  async function handleRemove(memberId: string) {
-    const result = await removeCompanyMember(companyId, memberId);
+  async function handleRemove(assignmentId: string) {
+    const result = await removeEventStaff(eventId, assignmentId);
     if (!result.ok) {
       toast.error(result.message);
       return;
     }
-    toast.success("Removido da equipe.");
+    toast.success("Removido da equipe deste evento.");
     load();
   }
 
   return (
     <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Só quem está aqui (além de você) consegue validar ingresso deste evento na portaria — a
+        autorização é por evento, não por todos os eventos da empresa.
+      </p>
+
       <form onSubmit={handleSubmit(onSubmit)} className="flex items-end gap-2">
         <div className="flex-1 space-y-1.5">
           <Input placeholder="E-mail da pessoa" {...register("email")} />
@@ -81,17 +86,17 @@ export function TeamMembersCard({ companyId }: { companyId: string }) {
         </Button>
       </form>
 
-      {members === null ? (
+      {staff === null ? (
         <Loader2 className="size-4 animate-spin text-muted-foreground" />
-      ) : members.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Só você valida ingressos na portaria por enquanto.</p>
+      ) : staff.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Só você valida ingresso deste evento por enquanto.</p>
       ) : (
         <div className="space-y-2">
-          {members.map((member) => (
+          {staff.map((member) => (
             <div key={member.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
               <div className="flex items-center gap-2">
                 <span>{member.email}</span>
-                {member.status === "PENDING" && <Badge variant="outline">Convite pendente</Badge>}
+                {member.memberStatus === "PENDING" && <Badge variant="outline">Convite pendente</Badge>}
               </div>
               <Button
                 variant="ghost"

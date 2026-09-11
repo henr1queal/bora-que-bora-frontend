@@ -120,13 +120,32 @@ export interface TicketOutput {
   usedAt: string | null;
 }
 
-export type CompanyMemberRole = "STAFF";
 export type CompanyMemberStatus = "PENDING" | "ACTIVE";
 
-export interface CompanyMemberOutput {
+export interface EventStaffOutput {
   id: string;
-  companyId: string;
+  eventId: string;
   email: string;
-  role: CompanyMemberRole;
-  status: CompanyMemberStatus;
+  memberStatus: CompanyMemberStatus;
+}
+
+export interface MyCompanyMembershipOutput {
+  companyId: string;
+  companyName: string;
+}
+
+export interface MyDoorControlEventOutput {
+  eventId: string;
+  eventName: string;
+  companyName: string;
+  startsAt: string;
+}
+
+export interface DoorControlTicketOutput {
+  id: string;
+  buyerName: string;
+  buyerCpfCnpj: string | null;
+  sequenceInOrder: number;
+  status: TicketStatus;
+  usedAt: string | null;
 }

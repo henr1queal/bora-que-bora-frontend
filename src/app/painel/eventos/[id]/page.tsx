@@ -3,13 +3,14 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Loader2, ExternalLink } from "lucide-react";
+import { Loader2, ExternalLink, QrCode } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-context";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { EventForm } from "@/components/producer/event-form";
 import { EventImageUploader } from "@/components/producer/event-image-uploader";
 import { EventOrdersList } from "@/components/producer/event-orders-list";
+import { EventStaffCard } from "@/components/producer/event-staff-card";
 import { CreateTicketTypeForm } from "@/components/producer/create-ticket-type-form";
 import { TicketTypeManager } from "@/components/producer/ticket-type-manager";
 import {
@@ -134,6 +135,12 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
           </Badge>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" asChild className="gap-1.5">
+            <Link href={`/painel/portaria/${event.id}`}>
+              <QrCode className="size-4" />
+              Portaria
+            </Link>
+          </Button>
           {event.status === "PUBLISHED" && (
             <Button variant="outline" size="sm" asChild className="gap-1.5">
               <Link href={`/eventos/${event.id}`} target="_blank">
@@ -179,6 +186,7 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
           <TabsTrigger value="detalhes">Detalhes</TabsTrigger>
           <TabsTrigger value="ingressos">Ingressos</TabsTrigger>
           <TabsTrigger value="compradores">Compradores</TabsTrigger>
+          <TabsTrigger value="equipe">Equipe</TabsTrigger>
         </TabsList>
 
         <TabsContent value="detalhes" className="space-y-4">
@@ -254,6 +262,17 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
 
         <TabsContent value="compradores">
           <EventOrdersList eventId={id} />
+        </TabsContent>
+
+        <TabsContent value="equipe">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Quem valida ingresso deste evento</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <EventStaffCard eventId={id} />
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>

@@ -5,10 +5,13 @@ import type { ApiResult } from "./result";
 import type {
   BatchOutput,
   BrazilianState,
-  CompanyMemberOutput,
   CompanyOutput,
+  DoorControlTicketOutput,
   EventOutput,
+  EventStaffOutput,
   EventStatus,
+  MyCompanyMembershipOutput,
+  MyDoorControlEventOutput,
   OrderOutput,
   Page,
   TicketOutput,
@@ -197,22 +200,38 @@ export function getTicketPdfUrl(ticketId: string): string {
   return `${CORE_API_URL}/tickets/${ticketId}/pdf`;
 }
 
-// ---------- Portaria / equipe ----------
+// ---------- Portaria / equipe do evento ----------
 
 export function checkinTicket(code: string): Promise<ApiResult<void>> {
   return request<void>("/tickets/checkin", { method: "POST", body: { code } });
 }
 
-export function listCompanyMembers(companyId: string): Promise<ApiResult<CompanyMemberOutput[]>> {
-  return request<CompanyMemberOutput[]>(`/companies/${companyId}/members`);
+export function listEventStaff(eventId: string): Promise<ApiResult<EventStaffOutput[]>> {
+  return request<EventStaffOutput[]>(`/events/${eventId}/staff`);
 }
 
-export function inviteCompanyMember(companyId: string, email: string): Promise<ApiResult<CompanyMemberOutput>> {
-  return request<CompanyMemberOutput>(`/companies/${companyId}/members`, { method: "POST", body: { email } });
+export function assignEventStaff(eventId: string, email: string): Promise<ApiResult<EventStaffOutput>> {
+  return request<EventStaffOutput>(`/events/${eventId}/staff`, { method: "POST", body: { email } });
 }
 
-export function removeCompanyMember(companyId: string, memberId: string): Promise<ApiResult<void>> {
-  return request<void>(`/companies/${companyId}/members/${memberId}`, { method: "DELETE" });
+export function removeEventStaff(eventId: string, assignmentId: string): Promise<ApiResult<void>> {
+  return request<void>(`/events/${eventId}/staff/${assignmentId}`, { method: "DELETE" });
+}
+
+export function listMyCompanyMemberships(): Promise<ApiResult<MyCompanyMembershipOutput[]>> {
+  return request<MyCompanyMembershipOutput[]>("/company-memberships/me");
+}
+
+export function listMyDoorControlEvents(): Promise<ApiResult<MyDoorControlEventOutput[]>> {
+  return request<MyDoorControlEventOutput[]>("/me/door-control-events");
+}
+
+export function listDoorControlTickets(
+  eventId: string,
+  query?: string
+): Promise<ApiResult<DoorControlTicketOutput[]>> {
+  const qs = query ? `?q=${encodeURIComponent(query)}` : "";
+  return request<DoorControlTicketOutput[]>(`/events/${eventId}/door-control${qs}`);
 }
 
 export type { EventStatus };
