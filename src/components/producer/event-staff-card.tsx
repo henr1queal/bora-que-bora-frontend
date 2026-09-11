@@ -35,8 +35,14 @@ export function EventStaffCard({ eventId }: { eventId: string }) {
   }
 
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    listEventStaff(eventId).then((result) => {
+      if (cancelled) return;
+      if (result.ok) setStaff(result.data);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [eventId]);
 
   async function onSubmit(values: FormValues) {

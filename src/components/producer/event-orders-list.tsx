@@ -23,11 +23,16 @@ export function EventOrdersList({ eventId }: { eventId: string }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     listEventOrders(eventId, page, 20).then((result) => {
+      if (cancelled) return;
       setLoading(false);
       if (result.ok) setPageData(result.data);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [eventId, page]);
 
   if (loading && !pageData) {
