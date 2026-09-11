@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { bookTicketsAction } from "@/lib/actions/purchase";
 import { checkoutCart, type ReservedLineItem } from "@/lib/cart";
+import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
 import { formatBatchStatus, formatCurrencyBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { BatchOutput, EventStatus, TicketTypeOutput } from "@/lib/types";
@@ -59,7 +60,10 @@ export function PurchasePanel({
       Boolean(line)
     );
 
-  const total = cartLines.reduce((sum, line) => sum + Number(line.batch.price) * line.quantity, 0);
+  const subtotal = cartLines.reduce((sum, line) => sum + Number(line.batch.price) * line.quantity, 0);
+  // Prévia — o valor cobrado de verdade é sempre recalculado no worker-bookings na hora da reserva.
+  const serviceFee = Math.round(subtotal * (SERVICE_FEE_PERCENTAGE / 100) * 100) / 100;
+  const total = subtotal + serviceFee;
 
   function handleCheckout() {
     if (!session) {
@@ -138,6 +142,10 @@ export function PurchasePanel({
                 <span className="tabular-nums">{formatCurrencyBRL(Number(line.batch.price) * line.quantity)}</span>
               </div>
             ))}
+            <div className="flex justify-between text-muted-foreground">
+              <span>Taxa de serviço ({SERVICE_FEE_PERCENTAGE}%)</span>
+              <span className="tabular-nums">{formatCurrencyBRL(serviceFee)}</span>
+            </div>
           </div>
           <div className="flex items-center justify-between border-t pt-3 font-bold">
             <span>Total</span>

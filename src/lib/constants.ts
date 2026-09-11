@@ -9,3 +9,10 @@ export const DEFAULT_OG_IMAGE = `${SITE_URL}/opengraph-image`;
 export const CONTACT_EMAIL = "contato@boraquebora.com.br";
 export const SOCIAL_INSTAGRAM_URL = "https://instagram.com/boraquebora";
 export const SOCIAL_WHATSAPP_URL = "https://wa.me/5582999999999";
+
+/**
+ * Só pra exibir uma prévia da taxa antes da reserva — precisa bater com
+ * `pricing.service-fee-percentage` (worker-bookings/src/main/resources/application.properties,
+ * env SERVICE_FEE_PERCENTAGE). O valor cobrado de verdade é sempre calculado lá, nunca aqui.
+ */
+export const SERVICE_FEE_PERCENTAGE = 10;
