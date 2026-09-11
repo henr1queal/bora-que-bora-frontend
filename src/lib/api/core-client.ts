@@ -223,7 +223,7 @@ export function listMyCompanyMemberships(): Promise<ApiResult<MyCompanyMembershi
 }
 
 export function listMyDoorControlEvents(): Promise<ApiResult<MyDoorControlEventOutput[]>> {
-  return request<MyDoorControlEventOutput[]>("/me/door-control-events");
+  return request<MyDoorControlEventOutput[]>("/events/me/door-control-events");
 }
 
 export function listDoorControlTickets(

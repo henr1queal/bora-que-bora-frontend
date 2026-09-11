@@ -2,13 +2,14 @@
 
 import { use, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import { Camera, CheckCircle2, Search, XCircle } from "lucide-react";
+import { Camera, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { checkinTicket, listDoorControlTickets } from "@/lib/api/core-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NotFoundState } from "@/components/not-found-state";
 import { formatDateTime } from "@/lib/format";
 import type { DoorControlTicketOutput } from "@/lib/types";
 
@@ -46,11 +47,18 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
 
   const [query, setQuery] = useState("");
   const [tickets, setTickets] = useState<DoorControlTicketOutput[] | null>(null);
+  // undefined = ainda checando; true = dono/equipe deste evento; false = sem acesso (mostra 404).
+  const [authorized, setAuthorized] = useState<boolean | undefined>(undefined);
 
   const loadTickets = useCallback(
     async (q?: string) => {
       const apiResult = await listDoorControlTickets(eventId, q);
-      if (apiResult.ok) setTickets(apiResult.data);
+      if (apiResult.ok) {
+        setTickets(apiResult.data);
+        setAuthorized(true);
+      } else if (apiResult.status === 404) {
+        setAuthorized(false);
+      }
     },
     [eventId]
   );
@@ -67,7 +75,7 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
   }, [query, loadTickets]);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || authorized !== true) return;
 
     const scanner = new Html5Qrcode(SCANNER_ELEMENT_ID);
 
@@ -95,7 +103,7 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
       scanner.stop().catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
+  }, [session, authorized]);
 
   async function runCheckin(code: string) {
     if (!code) return;
@@ -114,6 +122,18 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
   }
 
   if (!session) return <AuthRedirecting />;
+
+  if (authorized === undefined) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (authorized === false) {
+    return <NotFoundState backHref="/painel/portaria" backLabel="Voltar pra portaria" />;
+  }
 
   const validatedCount = tickets?.filter((t) => t.status === "USED").length ?? 0;
   const totalCount = tickets?.length ?? 0;

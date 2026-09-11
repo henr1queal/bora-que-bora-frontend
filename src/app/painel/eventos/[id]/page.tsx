@@ -11,6 +11,7 @@ import { EventForm } from "@/components/producer/event-form";
 import { EventImageUploader } from "@/components/producer/event-image-uploader";
 import { EventOrdersList } from "@/components/producer/event-orders-list";
 import { EventStaffCard } from "@/components/producer/event-staff-card";
+import { NotFoundState } from "@/components/not-found-state";
 import { CreateTicketTypeForm } from "@/components/producer/create-ticket-type-form";
 import { TicketTypeManager } from "@/components/producer/ticket-type-manager";
 import {
@@ -51,20 +52,26 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
   const [event, setEvent] = useState<EventOutput | null>(null);
   const [ticketTypes, setTicketTypes] = useState<TicketTypeOutput[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
 
   const load = useCallback(async () => {
     if (!authSession) return;
-    const [eventResult, ticketTypesResult] = await Promise.all([
-      getEventAuthed(id),
-      listTicketTypesAuthed(id),
-    ]);
+    const eventResult = await getEventAuthed(id);
     if (!eventResult.ok) {
       setLoadError(eventResult.message);
       return;
     }
+    // GET /events/{id} também serve a página pública — evento publicado retorna 200 pra qualquer
+    // um. A checagem de dono acontece aqui, no frontend, antes de renderizar qualquer controle
+    // administrativo (edição, publicar/cancelar, ingressos, pedidos, equipe).
+    if (eventResult.data.companyId !== authSession.companyId) {
+      setNotFound(true);
+      return;
+    }
     setEvent(eventResult.data);
+    const ticketTypesResult = await listTicketTypesAuthed(id);
     if (ticketTypesResult.ok) setTicketTypes(ticketTypesResult.data);
   }, [authSession, id]);
 
@@ -73,6 +80,10 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
   }, [load]);
 
   if (!session) return <AuthRedirecting />;
+
+  if (notFound) {
+    return <NotFoundState backHref="/painel" backLabel="Voltar pro painel" />;
+  }
 
   if (loadError) {
     return <div className="mx-auto max-w-md px-4 py-16 text-center text-destructive">{loadError}</div>;
