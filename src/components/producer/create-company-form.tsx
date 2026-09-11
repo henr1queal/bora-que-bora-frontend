@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatCpfCnpj, formatPhone } from "@/lib/masks";
 
 const schema = z.object({
   name: z.string().min(2, "Informe o nome da empresa/produtora."),
@@ -33,6 +34,7 @@ export function CreateCompanyForm() {
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<FormValues>({
@@ -77,12 +79,36 @@ export function CreateCompanyForm() {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="document">CPF/CNPJ</Label>
-              <Input id="document" {...register("document")} />
+              <Controller
+                control={control}
+                name="document"
+                render={({ field }) => (
+                  <Input
+                    id="document"
+                    value={field.value ?? ""}
+                    onChange={(e) => field.onChange(formatCpfCnpj(e.target.value))}
+                    onBlur={field.onBlur}
+                    inputMode="numeric"
+                  />
+                )}
+              />
               {errors.document && <p className="text-sm text-destructive">{errors.document.message}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="contactPhone">Telefone de contato</Label>
-              <Input id="contactPhone" {...register("contactPhone")} />
+              <Controller
+                control={control}
+                name="contactPhone"
+                render={({ field }) => (
+                  <Input
+                    id="contactPhone"
+                    value={field.value ?? ""}
+                    onChange={(e) => field.onChange(formatPhone(e.target.value))}
+                    onBlur={field.onBlur}
+                    inputMode="numeric"
+                  />
+                )}
+              />
               {errors.contactPhone && (
                 <p className="text-sm text-destructive">{errors.contactPhone.message}</p>
               )}
