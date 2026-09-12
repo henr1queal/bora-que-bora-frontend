@@ -177,9 +177,9 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
                 <DialogHeader>
                   <DialogTitle>Cancelar este evento?</DialogTitle>
                   <DialogDescription>
-                    Isso dispara o estorno dos pedidos pagos de forma assíncrona (esse fluxo ainda está
-                    incompleto no backend — acompanhe manualmente). Essa ação não pode ser desfeita pelo
-                    painel.
+                    Isso estorna automaticamente todos os pedidos já pagos (o split com sua conta também é
+                    revertido) e cancela os pedidos ainda aguardando pagamento, de forma assíncrona. Essa
+                    ação não pode ser desfeita pelo painel.
                   </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
