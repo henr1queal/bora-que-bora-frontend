@@ -79,7 +79,6 @@ export function PurchasePanel({
             eventId,
             ticketTypeId: line.ticketType.id,
             quantity: line.quantity,
-            userId: session.userId,
           });
           return { line, result };
         })

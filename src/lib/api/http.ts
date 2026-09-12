@@ -44,6 +44,7 @@ export interface RequestOptions {
   /** Repassado direto pro fetch do Next.js — { revalidate, tags }. Só faz sentido em GET. */
   next?: NextFetchRequestConfig;
   cache?: RequestCache;
+  headers?: Record<string, string>;
 }
 
 export async function request<T>(
@@ -51,7 +52,7 @@ export async function request<T>(
   path: string,
   opts: RequestOptions = {}
 ): Promise<ApiResult<T>> {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { ...opts.headers };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
 
   let res: Response;

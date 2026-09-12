@@ -11,7 +11,6 @@ export async function bookTicketsAction(input: {
   eventId: string;
   ticketTypeId: string;
   quantity: number;
-  userId: string;
 }): Promise<ApiResult<BookingOutput>> {
   return tickets.bookTickets(input);
 }

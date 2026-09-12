@@ -84,7 +84,6 @@ export default function CheckoutPage() {
       summaries.map((summary) =>
         checkoutAction({
           reservationId: summary.reservationId,
-          userId: session!.userId,
           ...values,
           buyerCpfCnpj: values.buyerCpfCnpj.replace(/\D/g, ""),
           buyerPostalCode: values.buyerPostalCode.replace(/\D/g, ""),
