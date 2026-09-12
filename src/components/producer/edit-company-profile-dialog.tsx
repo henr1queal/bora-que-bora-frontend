@@ -7,6 +7,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { Pencil } from "lucide-react";
 import { updateCompany } from "@/lib/api/core-client";
+import { revalidateTagClient } from "@/lib/revalidate-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -80,6 +81,7 @@ export function EditCompanyProfileDialog({
 
     setOpen(false);
     toast.success("Perfil da empresa atualizado.");
+    revalidateTagClient(`company:${company.id}`);
     onChanged();
   }
 
