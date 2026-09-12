@@ -3,7 +3,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Loader2, ExternalLink, QrCode } from "lucide-react";
+import { Loader2, ExternalLink, Lock, QrCode } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-context";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
@@ -22,6 +22,7 @@ import {
   updateEvent,
 } from "@/lib/api/core-client";
 import { revalidateTagClient } from "@/lib/revalidate-client";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -191,6 +192,17 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
           )}
         </div>
       </div>
+
+      {event.status !== "DRAFT" && (
+        <Alert className="mb-6">
+          <Lock className="size-4" />
+          <AlertTitle>Evento {event.status === "PUBLISHED" ? "publicado" : "cancelado"}</AlertTitle>
+          <AlertDescription>
+            Depois que o evento é publicado, não é mais possível editar a data/hora do evento nem criar
+            ou alterar tipos de ingresso e lotes. Isso vale mesmo se você cancelar o evento em seguida.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Tabs defaultValue="detalhes">
         <TabsList className="mb-6">

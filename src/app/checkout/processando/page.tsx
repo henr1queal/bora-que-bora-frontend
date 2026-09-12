@@ -77,6 +77,19 @@ export default function ProcessingPage() {
     return () => clearTimeout(timeout);
   }, [order, queue]);
 
+  // Só o último pedido da fila redireciona sozinho: a Asaas manda o navegador de volta pra
+  // /pedidos/retorno (fora desta página), então redirecionar um pedido do meio da fila perderia o
+  // avanço automático pros pedidos seguintes — esses continuam abrindo em nova aba.
+  const isLastInQueue = !queue || index + 1 >= queue.length;
+  const autoRedirected = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!isLastInQueue || !order?.paymentUrl) return;
+    if (autoRedirected.current === order.paymentUrl) return;
+    autoRedirected.current = order.paymentUrl;
+    window.location.href = order.paymentUrl;
+  }, [isLastInQueue, order?.paymentUrl]);
+
   function advance() {
     setIndex((i) => {
       const next = i + 1;
@@ -144,11 +157,12 @@ export default function ProcessingPage() {
         <Loader2 className="mx-auto mb-4 size-8 animate-spin text-primary" />
         <p className="font-medium">Pronto para pagamento</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Abra o link abaixo pra pagar. Assim que confirmarmos, seguimos automaticamente
-          {queue.length > 1 && index + 1 < queue.length ? " pro próximo pedido." : "."}
+          {isLastInQueue
+            ? "Redirecionando você para o pagamento..."
+            : "Abra o link abaixo pra pagar. Assim que confirmarmos, seguimos automaticamente pro próximo pedido."}
         </p>
         <Button asChild className="mt-4 gap-2 bg-cta text-cta-foreground hover:bg-cta/90">
-          <a href={order.paymentUrl} target="_blank" rel="noopener noreferrer">
+          <a href={order.paymentUrl} target={isLastInQueue ? undefined : "_blank"} rel="noopener noreferrer">
             Ir para o pagamento
             <ExternalLink className="size-4" />
           </a>
