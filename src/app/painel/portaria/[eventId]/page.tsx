@@ -206,13 +206,16 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
             <div key={ticket.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
               <div>
                 <p className="font-medium">
-                  {ticket.buyerName}{" "}
+                  {ticket.holderName ?? ticket.buyerName}{" "}
                   <span className="text-muted-foreground">
                     #{String(ticket.sequenceInOrder).padStart(2, "0")}
                   </span>
                 </p>
                 <p className="text-muted-foreground">
                   {ticket.buyerCpfCnpj ?? "CPF não informado"}
+                  {ticket.holderName && ticket.holderName !== ticket.buyerName && (
+                    <> · comprado por {ticket.buyerName}</>
+                  )}
                   {ticket.usedAt && <> · validado em {formatDateTime(ticket.usedAt)}</>}
                 </p>
               </div>

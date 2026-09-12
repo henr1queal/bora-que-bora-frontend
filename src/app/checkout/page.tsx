@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrencyBRL } from "@/lib/format";
+import { formatCurrencyBRL, maskCpfCnpj, maskPhone } from "@/lib/format";
 
 const schema = z.object({
   buyerName: z.string().min(2, "Informe seu nome completo."),
@@ -49,6 +49,7 @@ export default function CheckoutPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [holderNames, setHolderNames] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     const cart = checkoutCart.read();
@@ -62,8 +63,21 @@ export default function CheckoutPage() {
         return;
       }
       setSummaries(result.data);
+      setHolderNames(
+        Object.fromEntries(
+          result.data.map((s) => [s.reservationId, Array.from({ length: s.quantity }, () => "")])
+        )
+      );
     });
   }, []);
+
+  function updateHolderName(reservationId: string, index: number, value: string) {
+    setHolderNames((prev) => {
+      const names = [...(prev[reservationId] ?? [])];
+      names[index] = value;
+      return { ...prev, [reservationId]: names };
+    });
+  }
 
   const {
     register,
@@ -74,10 +88,21 @@ export default function CheckoutPage() {
     defaultValues: { buyerName: authSession?.name ?? "", buyerEmail: authSession?.email ?? "" },
   });
 
+  const cpfCnpjField = register("buyerCpfCnpj");
+  const phoneField = register("buyerPhone");
+
   if (!session) return <AuthRedirecting />;
 
   async function onSubmit(values: FormValues) {
     if (!summaries || summaries.length === 0) return;
+
+    for (const summary of summaries) {
+      const names = holderNames[summary.reservationId] ?? [];
+      if (names.length !== summary.quantity || names.some((n) => n.trim().length < 2)) {
+        toast.error(`Informe o nome de quem vai usar cada ingresso de "${summary.ticketTypeName}".`);
+        return;
+      }
+    }
 
     setIsSubmitting(true);
     const results = await Promise.all(
@@ -88,6 +113,7 @@ export default function CheckoutPage() {
           buyerCpfCnpj: values.buyerCpfCnpj.replace(/\D/g, ""),
           buyerPostalCode: values.buyerPostalCode.replace(/\D/g, ""),
           buyerPhone: values.buyerPhone.replace(/\D/g, ""),
+          holderNames: holderNames[summary.reservationId].map((n) => n.trim()),
         }).then((result) => ({ summary, result }))
       )
     );
@@ -168,6 +194,33 @@ export default function CheckoutPage() {
         </CardContent>
       </Card>
 
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">Quem vai usar cada ingresso</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {summaries.map((summary) => (
+            <div key={summary.reservationId} className="space-y-2">
+              <p className="text-sm font-medium text-muted-foreground">
+                {summary.ticketTypeName} · {summary.batchName}
+              </p>
+              {Array.from({ length: summary.quantity }, (_, index) => (
+                <div key={index} className="space-y-1">
+                  <Label htmlFor={`holder-${summary.reservationId}-${index}`}>
+                    Nome do titular do ingresso {index + 1}
+                  </Label>
+                  <Input
+                    id={`holder-${summary.reservationId}-${index}`}
+                    value={holderNames[summary.reservationId]?.[index] ?? ""}
+                    onChange={(e) => updateHolderName(summary.reservationId, index, e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Seus dados</CardTitle>
@@ -187,14 +240,34 @@ export default function CheckoutPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="buyerCpfCnpj">CPF/CNPJ</Label>
-                <Input id="buyerCpfCnpj" {...register("buyerCpfCnpj")} />
+                <Input
+                  id="buyerCpfCnpj"
+                  inputMode="numeric"
+                  maxLength={18}
+                  placeholder="000.000.000-00"
+                  {...cpfCnpjField}
+                  onChange={(e) => {
+                    e.target.value = maskCpfCnpj(e.target.value);
+                    cpfCnpjField.onChange(e);
+                  }}
+                />
                 {errors.buyerCpfCnpj && (
                   <p className="text-sm text-destructive">{errors.buyerCpfCnpj.message}</p>
                 )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="buyerPhone">Telefone</Label>
-                <Input id="buyerPhone" {...register("buyerPhone")} />
+                <Input
+                  id="buyerPhone"
+                  inputMode="numeric"
+                  maxLength={15}
+                  placeholder="(00) 00000-0000"
+                  {...phoneField}
+                  onChange={(e) => {
+                    e.target.value = maskPhone(e.target.value);
+                    phoneField.onChange(e);
+                  }}
+                />
                 {errors.buyerPhone && <p className="text-sm text-destructive">{errors.buyerPhone.message}</p>}
               </div>
             </div>

@@ -34,6 +34,7 @@ export interface CheckoutInput {
   buyerAddressNumber: string;
   buyerPostalCode: string;
   buyerProvince: string;
+  holderNames: string[];
 }
 
 /** Retorna 202 sem corpo útil — o pedido nasce de forma assíncrona, acompanhe via listMyOrders(). */

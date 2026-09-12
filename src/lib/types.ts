@@ -116,6 +116,7 @@ export interface TicketOutput {
   eventId: string;
   sequenceInOrder: number;
   code: string;
+  holderName: string | null;
   status: TicketStatus;
   usedAt: string | null;
 }
@@ -145,6 +146,7 @@ export interface DoorControlTicketOutput {
   id: string;
   buyerName: string;
   buyerCpfCnpj: string | null;
+  holderName: string | null;
   sequenceInOrder: number;
   status: TicketStatus;
   usedAt: string | null;

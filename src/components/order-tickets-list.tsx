@@ -39,6 +39,7 @@ export function OrderTicketsList({ orderId }: { orderId: string }) {
         <div key={ticket.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
           <span>
             Ingresso {ticket.sequenceInOrder} de {tickets.length}
+            {ticket.holderName && ` — ${ticket.holderName}`}
           </span>
           <div className="flex items-center gap-2">
             <Badge variant={ticket.status === "VALID" ? "default" : "secondary"}>
