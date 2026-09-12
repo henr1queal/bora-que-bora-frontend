@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin } from "lucide-react";
+import { Building2, CalendarDays, Mail, MapPin, Phone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PurchasePanel } from "@/components/purchase-panel";
 import { ApiError } from "@/lib/api/http";
 import { getCompany, getEvent, listBatches, listTicketTypes } from "@/lib/api/core";
 import { DEFAULT_OG_IMAGE, SITE_URL } from "@/lib/constants";
 import { BRAZILIAN_STATE_NAMES } from "@/lib/types";
-import { formatDateLong, formatTime } from "@/lib/format";
+import { formatDateLong, formatTime, maskCpfCnpj, maskPhone } from "@/lib/format";
 import { stripHtml, truncate } from "@/lib/html";
 import type { BatchOutput, TicketTypeOutput } from "@/lib/types";
 
@@ -172,6 +173,38 @@ export default async function EventPage({ params }: PageProps) {
               className="prose prose-neutral dark:prose-invert max-w-none"
               dangerouslySetInnerHTML={{ __html: event.description }}
             />
+          )}
+
+          {company && (company.about || company.document || company.contactPhone || company.contactEmail) && (
+            <Card className="mt-8">
+              <CardHeader>
+                <CardTitle className="text-base">Sobre a produtora</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {company.about && (
+                  <p className="whitespace-pre-line text-sm text-muted-foreground">{company.about}</p>
+                )}
+                <div className="flex flex-col gap-2 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:gap-x-6">
+                  <span className="flex items-center gap-2">
+                    <Building2 className="size-4 shrink-0" />
+                    {company.name}
+                    {company.document && ` · ${maskCpfCnpj(company.document)}`}
+                  </span>
+                  {company.contactPhone && (
+                    <span className="flex items-center gap-2">
+                      <Phone className="size-4 shrink-0" />
+                      {maskPhone(company.contactPhone)}
+                    </span>
+                  )}
+                  {company.contactEmail && (
+                    <span className="flex items-center gap-2">
+                      <Mail className="size-4 shrink-0" />
+                      {company.contactEmail}
+                    </span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
           )}
         </div>
         <div className="order-1 lg:order-2 lg:sticky lg:top-20">

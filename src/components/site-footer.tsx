@@ -21,9 +21,9 @@ function WhatsAppIcon() {
 
 export function SiteFooter() {
   return (
-    <footer className="border-t">
+    <footer className="border-t bg-muted/40 shadow-[inset_0_1px_0_0_rgba(0,0,0,0.03)]">
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
             <p className="font-semibold text-foreground">{SITE_NAME}</p>
             <p className="text-sm text-muted-foreground">
@@ -38,16 +38,17 @@ export function SiteFooter() {
           </div>
 
           <nav className="flex flex-col gap-2 text-sm text-muted-foreground sm:items-end">
-            <Link href="/" className="hover:text-foreground">
+            <p className="text-xs font-semibold uppercase tracking-wide text-foreground/70">Navegação</p>
+            <Link href="/" className="hover:text-foreground hover:underline">
               Eventos
             </Link>
-            <Link href="/painel" className="hover:text-foreground">
+            <Link href="/painel" className="hover:text-foreground hover:underline">
               Área da produtora
             </Link>
-            <Link href="/perguntas-frequentes" className="hover:text-foreground">
+            <Link href="/perguntas-frequentes" className="hover:text-foreground hover:underline">
               Perguntas frequentes
             </Link>
-            <Link href="/politica-de-privacidade" className="hover:text-foreground">
+            <Link href="/politica-de-privacidade" className="hover:text-foreground hover:underline">
               Privacidade e termos de uso
             </Link>
           </nav>
@@ -57,13 +58,13 @@ export function SiteFooter() {
           <p>
             © {new Date().getFullYear()} {SITE_NAME}. Todos os direitos reservados.
           </p>
-          <div className="flex gap-4">
+          <div className="flex gap-3">
             <a
               href={SOCIAL_INSTAGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Instagram"
-              className="hover:text-foreground"
+              className="flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-600 via-purple-600 to-orange-500 text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md"
             >
               <InstagramIcon />
             </a>
@@ -72,7 +73,7 @@ export function SiteFooter() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="WhatsApp"
-              className="hover:text-foreground"
+              className="flex size-9 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:shadow-md"
             >
               <WhatsAppIcon />
             </a>

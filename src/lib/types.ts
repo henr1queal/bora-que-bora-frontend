@@ -19,7 +19,7 @@ export const BRAZILIAN_STATE_NAMES: Record<BrazilianState, string> = {
   SP: "São Paulo", SE: "Sergipe", TO: "Tocantins",
 };
 
-export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED";
+export type EventStatus = "DRAFT" | "PENDING_REVIEW" | "PUBLISHED" | "CANCELLED";
 export type BatchStatus = "SCHEDULED" | "ACTIVE" | "SOLD_OUT" | "CLOSED";
 export type OrderStatus =
   | "PENDING"
@@ -46,6 +46,7 @@ export interface CompanyOutput {
   document: string;
   contactEmail: string;
   contactPhone: string;
+  about: string | null;
   asaasWalletId: string | null;
 }
 
@@ -61,6 +62,16 @@ export interface EventOutput {
   status: EventStatus;
   imageUrl: string | null;
   imageThumbnailUrl: string | null;
+  rejectionReason: string | null;
+  gatesOpen: boolean;
+}
+
+export interface EventStatsOutput {
+  ticketsSold: number;
+  ordersPaid: number;
+  ordersPending: number;
+  amountReceived: string;
+  amountPending: string;
 }
 
 export interface TicketTypeOutput {
@@ -87,8 +98,11 @@ export interface OrderOutput {
   id: string;
   reservationId: string;
   eventId: string;
+  eventName: string | null;
   ticketTypeId: string;
+  ticketTypeName: string | null;
   batchId: string;
+  batchName: string | null;
   quantity: number;
   unitPrice: string;
   subtotalAmount: string;
@@ -150,4 +164,13 @@ export interface DoorControlTicketOutput {
   sequenceInOrder: number;
   status: TicketStatus;
   usedAt: string | null;
+}
+
+export interface UserAdminOutput {
+  id: string;
+  name: string;
+  email: string;
+  role: "USER" | "ROOT";
+  status: "ACTIVE" | "BANNED";
+  createdAt: string;
 }

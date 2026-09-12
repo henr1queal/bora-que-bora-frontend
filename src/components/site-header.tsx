@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Ticket, LogOut, User, Package, Building2, Menu } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Ticket, LogOut, User, Package, Building2, Menu, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-context";
 import { logout } from "@/lib/api/core-client";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { SITE_NAME } from "@/lib/constants";
 export function SiteHeader() {
   const { session, clearSession } = useAuth();
   const router = useRouter();
+  const pathname = usePathname();
 
   async function handleLogout() {
     await logout().catch(() => {
@@ -37,10 +38,14 @@ export function SiteHeader() {
         </Link>
 
         <nav className="hidden items-center gap-1 sm:flex">
-          <Button variant="ghost" asChild>
+          <Button variant={pathname === "/" ? "secondary" : "ghost"} asChild className="font-medium">
             <Link href="/">Eventos</Link>
           </Button>
-          <Button variant="ghost" asChild>
+          <Button
+            variant={pathname.startsWith("/painel") ? "secondary" : "ghost"}
+            asChild
+            className="font-medium"
+          >
             <Link href="/painel">Área da produtora</Link>
           </Button>
         </nav>
@@ -75,6 +80,14 @@ export function SiteHeader() {
                     Minha conta
                   </Link>
                 </DropdownMenuItem>
+                {session.role === "ROOT" && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/admin">
+                      <ShieldCheck className="size-4" />
+                      Admin
+                    </Link>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onSelect={handleLogout}>
                   <LogOut className="size-4" />

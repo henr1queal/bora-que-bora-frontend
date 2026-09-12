@@ -14,12 +14,14 @@ import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { getCheckoutSummariesAction, type CheckoutSummary } from "@/lib/actions/checkout";
 import { checkoutAction } from "@/lib/actions/purchase";
 import { checkoutCart, paymentQueue } from "@/lib/cart";
+import { updateBuyerProfile } from "@/lib/api/core-client";
 import { ReservationCountdown } from "@/components/reservation-countdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrencyBRL, maskCpfCnpj, maskPhone } from "@/lib/format";
+import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
 
 const schema = z.object({
   buyerName: z.string().min(2, "Informe seu nome completo."),
@@ -43,13 +45,14 @@ type FormValues = z.infer<typeof schema>;
 export default function CheckoutPage() {
   const session = useRequireSession();
   const router = useRouter();
-  const { session: authSession } = useAuth();
+  const { session: authSession, setSession } = useAuth();
 
   const [summaries, setSummaries] = useState<CheckoutSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
   const [holderNames, setHolderNames] = useState<Record<string, string[]>>({});
+  const [profileHydrated, setProfileHydrated] = useState(false);
 
   useEffect(() => {
     const cart = checkoutCart.read();
@@ -82,11 +85,29 @@ export default function CheckoutPage() {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { buyerName: authSession?.name ?? "", buyerEmail: authSession?.email ?? "" },
   });
+
+  // authSession chega assíncrono (via /auth/refresh) — defaultValues do useForm só valem no
+  // primeiro render, por isso o reset explícito assim que os dados do comprador ficam disponíveis.
+  useEffect(() => {
+    if (!authSession || profileHydrated) return;
+    reset({
+      buyerName: authSession.name ?? "",
+      buyerEmail: authSession.email ?? "",
+      buyerCpfCnpj: authSession.cpfCnpj ? maskCpfCnpj(authSession.cpfCnpj) : "",
+      buyerPhone: authSession.phone ? maskPhone(authSession.phone) : "",
+      buyerAddress: authSession.address ?? "",
+      buyerAddressNumber: authSession.addressNumber ?? "",
+      buyerPostalCode: authSession.postalCode ?? "",
+      buyerProvince: authSession.province ?? "",
+    });
+    setProfileHydrated(true);
+  }, [authSession, profileHydrated, reset]);
 
   const cpfCnpjField = register("buyerCpfCnpj");
   const phoneField = register("buyerPhone");
@@ -104,15 +125,19 @@ export default function CheckoutPage() {
       }
     }
 
+    const buyerCpfCnpj = values.buyerCpfCnpj.replace(/\D/g, "");
+    const buyerPostalCode = values.buyerPostalCode.replace(/\D/g, "");
+    const buyerPhone = values.buyerPhone.replace(/\D/g, "");
+
     setIsSubmitting(true);
     const results = await Promise.all(
       summaries.map((summary) =>
         checkoutAction({
           reservationId: summary.reservationId,
           ...values,
-          buyerCpfCnpj: values.buyerCpfCnpj.replace(/\D/g, ""),
-          buyerPostalCode: values.buyerPostalCode.replace(/\D/g, ""),
-          buyerPhone: values.buyerPhone.replace(/\D/g, ""),
+          buyerCpfCnpj,
+          buyerPostalCode,
+          buyerPhone,
           holderNames: holderNames[summary.reservationId].map((n) => n.trim()),
         }).then((result) => ({ summary, result }))
       )
@@ -129,6 +154,17 @@ export default function CheckoutPage() {
     }
 
     if (confirmed.length === 0) return;
+
+    updateBuyerProfile({
+      cpfCnpj: buyerCpfCnpj,
+      phone: buyerPhone,
+      address: values.buyerAddress,
+      addressNumber: values.buyerAddressNumber,
+      postalCode: buyerPostalCode,
+      province: values.buyerProvince,
+    }).then((result) => {
+      if (result.ok) setSession(result.data);
+    });
 
     checkoutCart.clear();
     paymentQueue.write(confirmed);
@@ -155,6 +191,7 @@ export default function CheckoutPage() {
   }
 
   const total = summaries.reduce((sum, s) => sum + Number(s.unitPrice) * s.quantity, 0);
+  const serviceFee = Math.round(total * (SERVICE_FEE_PERCENTAGE / 100) * 100) / 100;
   const eventName = summaries[0]?.eventName;
   const earliestExpiresAt = summaries.reduce(
     (min, s) => (s.expiresAt < min ? s.expiresAt : min),
@@ -186,8 +223,12 @@ export default function CheckoutPage() {
             <span>Subtotal</span>
             <span>{formatCurrencyBRL(total)}</span>
           </p>
+          <p className="flex justify-between text-xs text-muted-foreground">
+            <span>+ Taxa de serviço ({SERVICE_FEE_PERCENTAGE}%)</span>
+            <span>{formatCurrencyBRL(serviceFee)}</span>
+          </p>
           <p className="text-xs text-muted-foreground">
-            A taxa de serviço é calculada no momento do pagamento e some ao total final.
+            A taxa de serviço é cobrada pelo gateway de pagamento no momento da cobrança.
             {summaries.length > 1 &&
               " Como são tipos de ingresso diferentes, o pagamento acontece em etapas — uma cobrança por tipo."}
           </p>

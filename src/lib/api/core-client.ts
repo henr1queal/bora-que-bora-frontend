@@ -9,6 +9,7 @@ import type {
   DoorControlTicketOutput,
   EventOutput,
   EventStaffOutput,
+  EventStatsOutput,
   EventStatus,
   MyCompanyMembershipOutput,
   MyDoorControlEventOutput,
@@ -16,6 +17,7 @@ import type {
   Page,
   TicketOutput,
   TicketTypeOutput,
+  UserAdminOutput,
 } from "../types";
 
 export interface UserOutput {
@@ -23,6 +25,22 @@ export interface UserOutput {
   name: string;
   email: string;
   companyId: string | null;
+  role: "USER" | "ROOT";
+  cpfCnpj: string | null;
+  phone: string | null;
+  address: string | null;
+  addressNumber: string | null;
+  postalCode: string | null;
+  province: string | null;
+}
+
+export interface BuyerProfileInput {
+  cpfCnpj: string;
+  phone: string;
+  address: string;
+  addressNumber: string;
+  postalCode: string;
+  province: string;
 }
 
 // ---------- Auth ----------
@@ -54,6 +72,11 @@ export function changePassword(currentPassword: string, newPassword: string): Pr
   return request<void>("/auth/change-password", { method: "PUT", body: { currentPassword, newPassword } });
 }
 
+/** Salva os dados de comprador pra pré-preencher o checkout da próxima vez. */
+export function updateBuyerProfile(input: BuyerProfileInput): Promise<ApiResult<UserOutput>> {
+  return request<UserOutput>("/auth/buyer-profile", { method: "PUT", body: input });
+}
+
 // ---------- Empresa ----------
 
 export interface CompanyFormInput {
@@ -61,6 +84,7 @@ export interface CompanyFormInput {
   document: string;
   contactEmail: string;
   contactPhone: string;
+  about: string;
 }
 
 export function getCompany(id: string): Promise<ApiResult<CompanyOutput>> {
@@ -117,6 +141,18 @@ export function cancelEvent(id: string): Promise<ApiResult<EventOutput>> {
   return request<EventOutput>(`/events/${id}/cancel`, { method: "POST" });
 }
 
+export function openEventGates(id: string): Promise<ApiResult<EventOutput>> {
+  return request<EventOutput>(`/events/${id}/gates/open`, { method: "POST" });
+}
+
+export function closeEventGates(id: string): Promise<ApiResult<EventOutput>> {
+  return request<EventOutput>(`/events/${id}/gates/close`, { method: "POST" });
+}
+
+export function closeEventSales(id: string): Promise<ApiResult<void>> {
+  return request<void>(`/events/${id}/close-sales`, { method: "POST" });
+}
+
 export function uploadEventImage(id: string, file: File): Promise<ApiResult<EventOutput>> {
   const body = new FormData();
   body.append("file", file);
@@ -125,6 +161,10 @@ export function uploadEventImage(id: string, file: File): Promise<ApiResult<Even
 
 export function listEventOrders(eventId: string, page = 0, size = 20): Promise<ApiResult<Page<OrderOutput>>> {
   return request<Page<OrderOutput>>(`/events/${eventId}/orders?page=${page}&size=${size}`);
+}
+
+export function getEventStats(eventId: string): Promise<ApiResult<EventStatsOutput>> {
+  return request<EventStatsOutput>(`/events/${eventId}/stats`);
 }
 
 // ---------- Tipos de ingresso ----------
@@ -232,6 +272,45 @@ export function listDoorControlTickets(
 ): Promise<ApiResult<DoorControlTicketOutput[]>> {
   const qs = query ? `?q=${encodeURIComponent(query)}` : "";
   return request<DoorControlTicketOutput[]>(`/events/${eventId}/door-control${qs}`);
+}
+
+// ---------- Admin (ROOT) ----------
+
+export function listPendingEvents(page = 0, size = 20): Promise<ApiResult<Page<EventOutput>>> {
+  return request<Page<EventOutput>>(`/admin/events/pending?page=${page}&size=${size}`);
+}
+
+export function searchEventsAdmin(
+  status?: EventStatus,
+  query?: string,
+  page = 0,
+  size = 20
+): Promise<ApiResult<Page<EventOutput>>> {
+  const params = new URLSearchParams({ page: String(page), size: String(size) });
+  if (status) params.set("status", status);
+  if (query) params.set("query", query);
+  return request<Page<EventOutput>>(`/admin/events?${params.toString()}`);
+}
+
+export function approveEvent(id: string): Promise<ApiResult<EventOutput>> {
+  return request<EventOutput>(`/admin/events/${id}/approve`, { method: "POST" });
+}
+
+export function rejectEvent(id: string, reason: string): Promise<ApiResult<EventOutput>> {
+  return request<EventOutput>(`/admin/events/${id}/reject`, { method: "POST", body: { reason } });
+}
+
+export function listUsersAdmin(query?: string, page = 0, size = 20): Promise<ApiResult<Page<UserAdminOutput>>> {
+  const qs = query ? `&query=${encodeURIComponent(query)}` : "";
+  return request<Page<UserAdminOutput>>(`/admin/users?page=${page}&size=${size}${qs}`);
+}
+
+export function banUser(id: string): Promise<ApiResult<void>> {
+  return request<void>(`/admin/users/${id}/ban`, { method: "POST" });
+}
+
+export function unbanUser(id: string): Promise<ApiResult<void>> {
+  return request<void>(`/admin/users/${id}/unban`, { method: "POST" });
 }
 
 export type { EventStatus };

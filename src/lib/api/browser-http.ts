@@ -58,7 +58,9 @@ async function toApiResult<T>(res: Response): Promise<ApiResult<T>> {
   if (!res.ok) {
     return { ok: false, status: res.status, message: await parseErrorMessage(res) };
   }
-  const data = (await res.json()) as T;
+  // Alguns 200 vêm com corpo vazio (ex: POST /tickets/checkin) — res.json() quebra nesse caso.
+  const text = await res.text();
+  const data = (text ? JSON.parse(text) : undefined) as T;
   return { ok: true, data };
 }
 

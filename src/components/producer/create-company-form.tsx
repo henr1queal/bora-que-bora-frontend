@@ -48,6 +48,7 @@ export function CreateCompanyForm() {
     const result = await createCompany({
       ...values,
       document: values.document.replace(/\D/g, ""),
+      about: "",
     });
     setIsSubmitting(false);
 

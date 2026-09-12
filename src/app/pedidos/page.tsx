@@ -85,11 +85,13 @@ export default function OrdersPage() {
         <div className="space-y-3">
           {pageData.content.map((order) => (
             <div key={order.id} className="rounded-xl border bg-card p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
-                  <p className="font-medium">
-                    {order.quantity}x ingresso · {formatCurrencyBRL(order.totalAmount)}
+                  <p className="font-medium">{order.eventName ?? "Evento"}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {order.quantity}x {order.ticketTypeName ?? "ingresso"}
+                    {order.batchName && ` · ${order.batchName}`} · {formatCurrencyBRL(order.totalAmount)}
                   </p>
                 </div>
                 <Badge variant={STATUS_VARIANT[order.status]}>{formatOrderStatus(order.status)}</Badge>

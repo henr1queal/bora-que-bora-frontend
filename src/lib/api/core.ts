@@ -43,8 +43,10 @@ export function listTicketTypes(eventId: string) {
 }
 
 export function listBatches(ticketTypeId: string) {
+  // Estoque é o dado mais sensível a ficar "dessincronizado" (ex: comprou o último ingresso numa
+  // aba, outra aba anônima ainda mostra disponível) — janela de revalidação bem menor que o resto.
   return requestOrThrow<BatchOutput[]>(CORE_API_URL, `/ticket-types/${ticketTypeId}/batches`, {
-    next: { revalidate: 30, tags: [batchesTag(ticketTypeId)] },
+    next: { revalidate: 5, tags: [batchesTag(ticketTypeId)] },
   });
 }
 
