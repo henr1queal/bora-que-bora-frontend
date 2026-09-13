@@ -1,0 +1,22 @@
+# Deploy em produção — um container só, atrás do nginx nativo da VPS (ou outro proxy que já
+# ocupe as portas 80/443 do host). `cp .env.example .env` e preencha antes de subir.
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        # next build avalia código de servidor durante o próprio build (geração estática) — essas
+        # 4 variáveis precisam existir também aqui, não só nos "environment:" de runtime abaixo.
+        CORE_API_URL: ${CORE_API_URL:?defina CORE_API_URL no .env}
+        NEXT_PUBLIC_CORE_API_URL: ${NEXT_PUBLIC_CORE_API_URL:?defina NEXT_PUBLIC_CORE_API_URL no .env}
+        TICKETS_API_URL: ${TICKETS_API_URL:?defina TICKETS_API_URL no .env}
+        SITE_URL: ${SITE_URL:?defina SITE_URL no .env}
+    environment:
+      - CORE_API_URL=${CORE_API_URL:?defina CORE_API_URL no .env}
+      - NEXT_PUBLIC_CORE_API_URL=${NEXT_PUBLIC_CORE_API_URL:?defina NEXT_PUBLIC_CORE_API_URL no .env}
+      - TICKETS_API_URL=${TICKETS_API_URL:?defina TICKETS_API_URL no .env}
+      - SITE_URL=${SITE_URL:?defina SITE_URL no .env}
+    ports:
+      # só loopback — quem fala com este container é o proxy nativo da VPS, nunca a internet direto.
+      - "127.0.0.1:${FRONTEND_PORT:-3010}:3000"
+    restart: unless-stopped
