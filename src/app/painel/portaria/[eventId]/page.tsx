@@ -5,18 +5,23 @@ import { Html5Qrcode } from "html5-qrcode";
 import { Camera, CheckCircle2, Loader2, Search, XCircle, ScanLine, CircleStop } from "lucide-react";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
-import { checkinTicket, listDoorControlTickets } from "@/lib/api/core-client";
+import { checkinTicket, listDoorControlTickets, lookupTicketByCode } from "@/lib/api/core-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NotFoundState } from "@/components/not-found-state";
 import { formatDateTime } from "@/lib/format";
-import type { DoorControlTicketOutput } from "@/lib/types";
+import type { DoorControlTicketOutput, TicketLookupOutput } from "@/lib/types";
 
 const SCANNER_ELEMENT_ID = "qr-scanner-region";
-const RESCAN_COOLDOWN_MS = 1500;
+// Depois de processar um código (sucesso ou erro), o mesmo QR físico costuma continuar no quadro
+// da câmera por um tempo — sem isso, resumir o scanner re-detecta o MESMO código na hora e reabre
+// a consulta dele de novo. É um cooldown por código específico, não um cooldown geral: outro
+// código diferente nunca é afetado por isso.
+const SAME_CODE_COOLDOWN_MS = 4000;
 
-type CheckinResult = { ok: boolean; message: string };
+type PendingTicket = { code: string; data: TicketLookupOutput };
+type LastResult = { ok: boolean; message: string };
 
 const STATUS_LABEL: Record<DoorControlTicketOutput["status"], string> = {
   VALID: "Aguardando",
@@ -39,12 +44,19 @@ function extractCode(scannedText: string): string {
 export default function PortariaEventoPage({ params }: { params: Promise<{ eventId: string }> }) {
   const { eventId } = use(params);
   const session = useRequireSession();
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  // Guarda contra reprocessar enquanto uma consulta/confirmação já está em voo, E contra o scanner
+  // continuar "vivo" (pausado, mas tecnicamente existente) entre o clique de parar e o cleanup.
   const processingRef = useRef(false);
+  const lastHandledRef = useRef<{ code: string; at: number } | null>(null);
   const [cameraRequested, setCameraRequested] = useState(false);
   const [cameraStarted, setCameraStarted] = useState(false);
   const [manualCode, setManualCode] = useState("");
-  const [isChecking, setIsChecking] = useState(false);
-  const [result, setResult] = useState<CheckinResult | null>(null);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [pendingTicket, setPendingTicket] = useState<PendingTicket | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<LastResult | null>(null);
 
   const [query, setQuery] = useState("");
   const [tickets, setTickets] = useState<DoorControlTicketOutput[] | null>(null);
@@ -79,16 +91,18 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
     if (!session || authorized !== true || !cameraRequested) return;
 
     const scanner = new Html5Qrcode(SCANNER_ELEMENT_ID);
+    scannerRef.current = scanner;
 
     scanner
       .start(
         { facingMode: "environment" },
         { fps: 10, qrbox: 250 },
         (decodedText) => {
-          // Ignora novas leituras enquanto uma validação já está em andamento — evita empilhar.
+          const code = extractCode(decodedText);
+          const last = lastHandledRef.current;
           if (processingRef.current) return;
-          processingRef.current = true;
-          performCheckin(extractCode(decodedText));
+          if (last && last.code === code && Date.now() - last.at < SAME_CODE_COOLDOWN_MS) return;
+          handleScan(code);
         },
         () => {
           // frame sem QR legível — esperado na maior parte do tempo, não é erro
@@ -99,20 +113,71 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
 
     return () => {
       scanner.stop().catch(() => {});
+      scannerRef.current = null;
       setCameraStarted(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, authorized, cameraRequested]);
 
-  async function performCheckin(code: string) {
-    setIsChecking(true);
-    const apiResult = await checkinTicket(code);
-    setIsChecking(false);
-    setResult(apiResult.ok ? { ok: true, message: "Ingresso válido!" } : { ok: false, message: apiResult.message });
-    if (apiResult.ok) loadTickets(query.trim() || undefined);
-    setTimeout(() => {
-      processingRef.current = false;
-    }, RESCAN_COOLDOWN_MS);
+  /**
+   * Só consulta — nunca chama checkin. Pausa a câmera de verdade (não só ignora novos frames)
+   * enquanto o operador decide, então o mesmo QR nunca é revalidado sozinho, e a mensagem de
+   * resultado nunca é sobrescrita por um scan seguinte no meio da leitura. Nunca lança: qualquer
+   * falha vira lookupError (com botão pra tentar de novo), nunca deixa processingRef travado —
+   * requisito crítico (a portaria não pode travar durante um evento ao vivo).
+   */
+  async function handleScan(code: string) {
+    processingRef.current = true;
+    lastHandledRef.current = { code, at: Date.now() };
+    try {
+      scannerRef.current?.pause(true);
+    } catch {
+      // câmera pode já não estar mais ativa — segue mesmo assim, processingRef já bloqueia reentrada
+    }
+    setLastResult(null);
+    setIsLookingUp(true);
+    try {
+      const result = await lookupTicketByCode(code);
+      if (result.ok) {
+        setPendingTicket({ code, data: result.data });
+      } else {
+        setLookupError(result.message);
+      }
+    } catch {
+      setLookupError("Erro inesperado ao consultar o ingresso — tente de novo.");
+    } finally {
+      setIsLookingUp(false);
+    }
+  }
+
+  /** Limpa o estado pendente e retoma o scanner — chamado ao cancelar, ao descartar um erro, e depois de confirmar. */
+  function resumeScanning() {
+    setPendingTicket(null);
+    setLookupError(null);
+    processingRef.current = false;
+    try {
+      scannerRef.current?.resume();
+    } catch {
+      // se o resume falhar (ex: câmera parou nesse meio tempo), processingRef já foi liberado acima
+      // — o operador ainda consegue usar o campo de código manual normalmente.
+    }
+  }
+
+  async function handleConfirm() {
+    if (!pendingTicket) return;
+    setIsConfirming(true);
+    try {
+      const result = await checkinTicket(pendingTicket.code);
+      setLastResult(
+        result.ok ? { ok: true, message: "Entrada confirmada!" } : { ok: false, message: result.message }
+      );
+      if (result.ok) loadTickets(query.trim() || undefined);
+    } catch {
+      setLastResult({ ok: false, message: "Erro inesperado ao confirmar — tente de novo." });
+    } finally {
+      setIsConfirming(false);
+      resumeScanning();
+    }
   }
 
   function handleManualSubmit(e: FormEvent) {
@@ -120,8 +185,7 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
     const code = manualCode.trim();
     if (!code || processingRef.current) return;
     setManualCode("");
-    processingRef.current = true;
-    performCheckin(code);
+    handleScan(code);
   }
 
   if (!session) return <AuthRedirecting />;
@@ -173,27 +237,87 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
           placeholder="Código do ingresso"
           value={manualCode}
           onChange={(e) => setManualCode(e.target.value)}
-          disabled={isChecking}
+          disabled={isLookingUp || !!pendingTicket}
         />
-        <Button type="submit" disabled={isChecking || !manualCode.trim()}>
-          {isChecking ? "Validando..." : "Validar"}
+        <Button type="submit" disabled={isLookingUp || !!pendingTicket || !manualCode.trim()}>
+          {isLookingUp ? "Consultando..." : "Consultar"}
         </Button>
       </form>
 
-      {result && (
+      {isLookingUp && !pendingTicket && (
+        <div className="mb-8 flex items-center gap-3 rounded-xl border p-6 text-muted-foreground">
+          <Loader2 className="size-5 shrink-0 animate-spin" />
+          <span>Consultando ingresso...</span>
+        </div>
+      )}
+
+      {pendingTicket && (
+        <div className="mb-8 rounded-xl border p-6">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <p className="text-lg font-semibold">
+                {pendingTicket.data.holderName ?? pendingTicket.data.buyerName ?? "—"}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {pendingTicket.data.ticketTypeName ?? "Ingresso"} · #
+                {String(pendingTicket.data.sequenceInOrder).padStart(2, "0")} de {pendingTicket.data.totalInOrder}
+              </p>
+              {pendingTicket.data.holderName && pendingTicket.data.holderName !== pendingTicket.data.buyerName && (
+                <p className="text-xs text-muted-foreground">comprado por {pendingTicket.data.buyerName}</p>
+              )}
+            </div>
+            <Badge variant={STATUS_VARIANT[pendingTicket.data.status]}>
+              {STATUS_LABEL[pendingTicket.data.status]}
+            </Badge>
+          </div>
+
+          {pendingTicket.data.status === "VALID" ? (
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={handleConfirm} disabled={isConfirming}>
+                {isConfirming ? "Confirmando..." : "Confirmar entrada"}
+              </Button>
+              <Button variant="outline" onClick={resumeScanning} disabled={isConfirming}>
+                Cancelar
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {pendingTicket.data.status === "USED"
+                  ? `Já validado${pendingTicket.data.usedAt ? " em " + formatDateTime(pendingTicket.data.usedAt) : ""}.`
+                  : "Ingresso cancelado — não é válido pra entrada."}
+              </p>
+              <Button variant="outline" onClick={resumeScanning}>
+                Escanear outro
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {lookupError && !pendingTicket && (
+        <div className="mb-8 flex items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-6 text-destructive">
+          <span>{lookupError}</span>
+          <Button variant="outline" size="sm" onClick={resumeScanning}>
+            Tentar de novo
+          </Button>
+        </div>
+      )}
+
+      {lastResult && !pendingTicket && !lookupError && !isLookingUp && (
         <div
           className={`mb-8 flex items-center gap-3 rounded-xl border p-6 text-lg font-semibold ${
-            result.ok
+            lastResult.ok
               ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
               : "border-destructive/40 bg-destructive/10 text-destructive"
           }`}
         >
-          {result.ok ? (
+          {lastResult.ok ? (
             <CheckCircle2 className="size-8 shrink-0" />
           ) : (
             <XCircle className="size-8 shrink-0" />
           )}
-          <span>{result.message}</span>
+          <span>{lastResult.message}</span>
         </div>
       )}
 

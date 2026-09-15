@@ -17,6 +17,7 @@ import type {
   OrderOutput,
   Page,
   PlatformStatsOutput,
+  TicketLookupOutput,
   TicketOutput,
   TicketTypeOutput,
   UserAdminOutput,
@@ -273,8 +274,18 @@ export function getTicketPdfUrl(ticketId: string): string {
 
 // ---------- Portaria / equipe do evento ----------
 
+/** Timeout curto de propósito — a portaria nunca pode ficar esperando pra sempre (ver browser-http.ts). */
+const PORTARIA_TIMEOUT_MS = 8000;
+
+/** Só consulta, nunca valida — primeira etapa do fluxo de check-in (escanear → mostrar → confirmar). */
+export function lookupTicketByCode(code: string): Promise<ApiResult<TicketLookupOutput>> {
+  return request<TicketLookupOutput>(`/tickets/by-code/${encodeURIComponent(code)}`, {
+    timeoutMs: PORTARIA_TIMEOUT_MS,
+  });
+}
+
 export function checkinTicket(code: string): Promise<ApiResult<void>> {
-  return request<void>("/tickets/checkin", { method: "POST", body: { code } });
+  return request<void>("/tickets/checkin", { method: "POST", body: { code }, timeoutMs: PORTARIA_TIMEOUT_MS });
 }
 
 export function listEventStaff(eventId: string): Promise<ApiResult<EventStaffOutput[]>> {

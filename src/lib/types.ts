@@ -202,6 +202,16 @@ export interface DoorControlTicketOutput {
   usedAt: string | null;
 }
 
+export interface TicketLookupOutput {
+  holderName: string | null;
+  buyerName: string | null;
+  ticketTypeName: string | null;
+  status: TicketStatus;
+  usedAt: string | null;
+  sequenceInOrder: number;
+  totalInOrder: number;
+}
+
 export interface UserAdminOutput {
   id: string;
   name: string;
