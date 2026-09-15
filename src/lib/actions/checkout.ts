@@ -2,11 +2,13 @@
 
 import * as core from "@/lib/api/core";
 import { ApiError, type ApiResult } from "@/lib/api/http";
+import type { AgeRating } from "@/lib/types";
 
 export interface CheckoutSummary {
   reservationId: string;
   eventId: string;
   eventName: string;
+  ageRating: AgeRating | null;
   ticketTypeId: string;
   ticketTypeName: string;
   batchId: string;
@@ -43,6 +45,7 @@ async function loadSummary(input: CheckoutSummaryInput): Promise<CheckoutSummary
     reservationId: input.reservationId,
     eventId: event.id,
     eventName: event.name,
+    ageRating: event.ageRating,
     ticketTypeId: ticketType.id,
     ticketTypeName: ticketType.name,
     batchId: batch.id,

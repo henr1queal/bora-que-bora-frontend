@@ -20,6 +20,28 @@ export const BRAZILIAN_STATE_NAMES: Record<BrazilianState, string> = {
 };
 
 export type EventStatus = "DRAFT" | "PENDING_REVIEW" | "PUBLISHED" | "CANCELLED";
+
+export const AGE_RATINGS = ["FREE", "TEN", "TWELVE", "FOURTEEN", "SIXTEEN", "EIGHTEEN"] as const;
+export type AgeRating = (typeof AGE_RATINGS)[number];
+
+export const AGE_RATING_LABELS: Record<AgeRating, string> = {
+  FREE: "Livre",
+  TEN: "10 anos",
+  TWELVE: "12 anos",
+  FOURTEEN: "14 anos",
+  SIXTEEN: "16 anos",
+  EIGHTEEN: "18 anos",
+};
+
+/** Cores oficiais da classificação indicativa do Ministério da Justiça — reforça o aviso visualmente. */
+export const AGE_RATING_COLORS: Record<AgeRating, string> = {
+  FREE: "bg-green-600 text-white",
+  TEN: "bg-blue-600 text-white",
+  TWELVE: "bg-yellow-500 text-black",
+  FOURTEEN: "bg-orange-500 text-white",
+  SIXTEEN: "bg-red-600 text-white",
+  EIGHTEEN: "bg-black text-white",
+};
 export type BatchStatus = "SCHEDULED" | "ACTIVE" | "SOLD_OUT" | "CLOSED";
 export type OrderStatus =
   | "PENDING"
@@ -64,6 +86,7 @@ export interface EventOutput {
   imageThumbnailUrl: string | null;
   rejectionReason: string | null;
   gatesOpen: boolean;
+  ageRating: AgeRating | null;
 }
 
 export interface EventStatsOutput {

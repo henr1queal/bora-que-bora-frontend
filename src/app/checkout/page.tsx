@@ -19,12 +19,14 @@ import { ReservationCountdown } from "@/components/reservation-countdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { formatCurrencyBRL, maskCpfCnpj, maskPhone } from "@/lib/format";
 import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
 import { lookupCep } from "@/lib/viacep";
+import { AGE_RATING_COLORS, AGE_RATING_LABELS } from "@/lib/types";
 import { isValidCpfCnpjShape, normalizeCpfCnpj } from "@/lib/validation/cpf-cnpj";
 
 const schema = z.object({
@@ -207,6 +209,7 @@ export default function CheckoutPage() {
   const total = summaries.reduce((sum, s) => sum + Number(s.unitPrice) * s.quantity, 0);
   const serviceFee = Math.round(total * (SERVICE_FEE_PERCENTAGE / 100) * 100) / 100;
   const eventName = summaries[0]?.eventName;
+  const ageRating = summaries[0]?.ageRating;
   const earliestExpiresAt = summaries.reduce(
     (min, s) => (s.expiresAt < min ? s.expiresAt : min),
     summaries[0].expiresAt
@@ -223,7 +226,12 @@ export default function CheckoutPage() {
           <CardTitle className="text-base">Resumo</CardTitle>
         </CardHeader>
         <CardContent className="space-y-1 text-sm">
-          <p className="font-medium">{eventName}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-medium">{eventName}</p>
+            {ageRating && (
+              <Badge className={AGE_RATING_COLORS[ageRating]}>{AGE_RATING_LABELS[ageRating]}</Badge>
+            )}
+          </div>
           {summaries.map((summary) => (
             <p key={summary.reservationId} className="flex justify-between text-muted-foreground">
               <span>

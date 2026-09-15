@@ -12,7 +12,8 @@ import { checkoutCart, type ReservedLineItem } from "@/lib/cart";
 import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
 import { formatBatchStatus, formatCurrencyBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { BatchOutput, EventStatus, TicketTypeOutput } from "@/lib/types";
+import { AGE_RATING_COLORS, AGE_RATING_LABELS } from "@/lib/types";
+import type { AgeRating, BatchOutput, EventStatus, TicketTypeOutput } from "@/lib/types";
 
 interface TicketTypeWithBatches {
   ticketType: TicketTypeOutput;
@@ -23,10 +24,12 @@ export function PurchasePanel({
   eventId,
   eventStatus,
   ticketTypes,
+  ageRating,
 }: {
   eventId: string;
   eventStatus: EventStatus;
   ticketTypes: TicketTypeWithBatches[];
+  ageRating: AgeRating | null;
 }) {
   const { session } = useAuth();
   const router = useRouter();
@@ -115,7 +118,12 @@ export function PurchasePanel({
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-md">
       <div className="border-b p-4">
-        <h2 className="font-semibold">Ingressos</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold">Ingressos</h2>
+          {ageRating && (
+            <Badge className={AGE_RATING_COLORS[ageRating]}>{AGE_RATING_LABELS[ageRating]}</Badge>
+          )}
+        </div>
       </div>
 
       <div className="divide-y">

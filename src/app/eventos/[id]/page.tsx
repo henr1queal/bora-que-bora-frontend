@@ -7,7 +7,7 @@ import { PurchasePanel } from "@/components/purchase-panel";
 import { ApiError } from "@/lib/api/http";
 import { getCompany, getEvent, listBatches, listTicketTypes } from "@/lib/api/core";
 import { DEFAULT_OG_IMAGE, SITE_URL } from "@/lib/constants";
-import { BRAZILIAN_STATE_NAMES } from "@/lib/types";
+import { AGE_RATING_COLORS, AGE_RATING_LABELS, BRAZILIAN_STATE_NAMES } from "@/lib/types";
 import { formatDateLong, formatTime, maskCpfCnpj, maskPhone } from "@/lib/format";
 import { stripHtml, truncate } from "@/lib/html";
 import type { BatchOutput, TicketTypeOutput } from "@/lib/types";
@@ -138,9 +138,14 @@ export default async function EventPage({ params }: PageProps) {
       )}
 
       <div className="mb-6">
-        <Badge variant="secondary" className="mb-3">
-          {BRAZILIAN_STATE_NAMES[event.state]}
-        </Badge>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Badge variant="secondary">{BRAZILIAN_STATE_NAMES[event.state]}</Badge>
+          {event.ageRating && (
+            <Badge className={AGE_RATING_COLORS[event.ageRating]}>
+              Classificação {AGE_RATING_LABELS[event.ageRating]}
+            </Badge>
+          )}
+        </div>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{event.name}</h1>
         {company && <p className="mt-2 text-muted-foreground">Produzido por {company.name}</p>}
       </div>
@@ -212,6 +217,7 @@ export default async function EventPage({ params }: PageProps) {
             eventId={event.id}
             eventStatus={event.status}
             ticketTypes={ticketTypesWithBatches}
+            ageRating={event.ageRating}
           />
         </div>
       </div>

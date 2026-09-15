@@ -43,6 +43,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { EventFormInput } from "@/lib/api/core-client";
+import { AGE_RATING_COLORS, AGE_RATING_LABELS } from "@/lib/types";
 import type { EventOutput, EventStatus, TicketTypeOutput } from "@/lib/types";
 
 const STATUS_LABEL: Record<EventStatus, string> = {
@@ -189,6 +190,9 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
           >
             {STATUS_LABEL[event.status]}
           </Badge>
+          {event.ageRating && (
+            <Badge className={AGE_RATING_COLORS[event.ageRating]}>{AGE_RATING_LABELS[event.ageRating]}</Badge>
+          )}
         </div>
         <div className="flex gap-2">
           {event.status === "PUBLISHED" && (
@@ -363,6 +367,7 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
                   city: event.city,
                   street: event.street,
                   startsAt: event.startsAt,
+                  ageRating: event.ageRating,
                 }}
                 onSubmit={handleUpdate}
                 submitLabel="Salvar alterações"

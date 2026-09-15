@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RichTextEditor } from "@/components/rich-text-editor";
-import { BRAZILIAN_STATES, BRAZILIAN_STATE_NAMES } from "@/lib/types";
+import { AGE_RATINGS, AGE_RATING_LABELS, BRAZILIAN_STATES, BRAZILIAN_STATE_NAMES } from "@/lib/types";
 import { isoToLocalInputValue, localInputValueToIso } from "@/lib/datetime";
 import { stripHtml } from "@/lib/html";
 import type { EventFormInput } from "@/lib/api/core-client";
+import type { AgeRating } from "@/lib/types";
 
 const schema = z.object({
   name: z.string().min(3, "Informe o nome do evento."),
@@ -21,6 +22,7 @@ const schema = z.object({
   city: z.string().min(1, "Informe a cidade."),
   street: z.string().optional(),
   startsAtLocal: z.string().min(1, "Informe a data e hora do evento."),
+  ageRating: z.enum(AGE_RATINGS, { message: "Selecione a classificação indicativa." }),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -32,6 +34,7 @@ export interface EventFormDefaults {
   city: string;
   street: string;
   startsAt: string;
+  ageRating: AgeRating | null;
 }
 
 export function EventForm({
@@ -55,7 +58,11 @@ export function EventForm({
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: defaultValues
-      ? { ...defaultValues, startsAtLocal: isoToLocalInputValue(defaultValues.startsAt) }
+      ? {
+          ...defaultValues,
+          startsAtLocal: isoToLocalInputValue(defaultValues.startsAt),
+          ageRating: defaultValues.ageRating ?? undefined,
+        }
       : undefined,
   });
 
@@ -69,6 +76,7 @@ export function EventForm({
         city: values.city,
         street: values.street ?? "",
         startsAt: localInputValueToIso(values.startsAtLocal),
+        ageRating: values.ageRating,
       });
     } finally {
       setIsSubmitting(false);
@@ -131,6 +139,33 @@ export function EventForm({
       <div className="space-y-2">
         <Label htmlFor="street">Endereço</Label>
         <Input id="street" placeholder="Rua, número, ponto de referência..." {...register("street")} />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="ageRating">Classificação indicativa</Label>
+        <Controller
+          control={control}
+          name="ageRating"
+          render={({ field }) => (
+            <Select value={field.value ?? ""} onValueChange={field.onChange}>
+              <SelectTrigger id="ageRating" className="w-full">
+                <SelectValue placeholder="Selecione a classificação" />
+              </SelectTrigger>
+              <SelectContent>
+                {AGE_RATINGS.map((rating) => (
+                  <SelectItem key={rating} value={rating}>
+                    {AGE_RATING_LABELS[rating]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        <p className="text-xs text-muted-foreground">
+          Fica visível pra quem compra (na página do evento, no checkout e impressa no ingresso) — o
+          sistema não impede ninguém de comprar, é só um aviso explícito.
+        </p>
+        {errors.ageRating && <p className="text-sm text-destructive">{errors.ageRating.message}</p>}
       </div>
 
       <div className="space-y-2">

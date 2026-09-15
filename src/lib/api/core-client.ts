@@ -3,6 +3,7 @@
 import { refreshAuth, request } from "./browser-http";
 import type { ApiResult } from "./result";
 import type {
+  AgeRating,
   BatchOutput,
   BrazilianState,
   CompanyOutput,
@@ -137,6 +138,7 @@ export interface EventFormInput {
   city: string;
   street: string;
   startsAt: string;
+  ageRating: AgeRating;
 }
 
 export function getEventAuthed(id: string): Promise<ApiResult<EventOutput>> {
