@@ -43,8 +43,9 @@ export default function ProcessingPage() {
   }, [phase, queue]);
 
   // Só o último pedido da fila redireciona sozinho: a Asaas manda o navegador de volta pra
-  // /pedidos/retorno (fora desta página), então redirecionar um pedido do meio da fila perderia o
-  // avanço automático pros pedidos seguintes — esses continuam abrindo em nova aba.
+  // /pedidos (fora desta página — ver CheckoutReturnController no worker-bookings), então
+  // redirecionar um pedido do meio da fila perderia o avanço automático pros pedidos seguintes —
+  // esses continuam abrindo em nova aba.
   const isLastInQueue = !queue || index + 1 >= queue.length;
   const autoRedirected = useRef<string | null>(null);
 
