@@ -19,9 +19,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { isValidFullName } from "@/lib/validation/full-name";
 
 const schema = z.object({
-  holderName: z.string().min(2, "Informe o nome de quem vai usar o ingresso."),
+  holderName: z
+    .string()
+    .min(1, "Informe o nome de quem vai usar o ingresso.")
+    .refine(isValidFullName, "Informe nome e sobrenome."),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -79,7 +83,7 @@ export function EditTicketHolderDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="holderName">Nome do titular</Label>
-            <Input id="holderName" {...register("holderName")} />
+            <Input id="holderName" placeholder="Nome e sobrenome" {...register("holderName")} />
             {errors.holderName && <p className="text-sm text-destructive">{errors.holderName.message}</p>}
           </div>
           <DialogFooter>

@@ -28,6 +28,7 @@ import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
 import { lookupCep } from "@/lib/viacep";
 import { AGE_RATING_COLORS, AGE_RATING_LABELS } from "@/lib/types";
 import { isValidCpfCnpjShape, normalizeCpfCnpj } from "@/lib/validation/cpf-cnpj";
+import { isValidFullName } from "@/lib/validation/full-name";
 
 const schema = z.object({
   buyerName: z.string().min(2, "Informe seu nome completo."),
@@ -135,8 +136,8 @@ export default function CheckoutPage() {
 
     for (const summary of summaries) {
       const names = holderNames[summary.reservationId] ?? [];
-      if (names.length !== summary.quantity || names.some((n) => n.trim().length < 2)) {
-        toast.error(`Informe o nome de quem vai usar cada ingresso de "${summary.ticketTypeName}".`);
+      if (names.length !== summary.quantity || names.some((n) => !isValidFullName(n))) {
+        toast.error(`Informe nome e sobrenome de quem vai usar cada ingresso de "${summary.ticketTypeName}".`);
         return;
       }
     }
@@ -294,6 +295,7 @@ export default function CheckoutPage() {
                   </Label>
                   <Input
                     id={`holder-${summary.reservationId}-${index}`}
+                    placeholder="Nome e sobrenome"
                     value={holderNames[summary.reservationId]?.[index] ?? ""}
                     onChange={(e) => updateHolderName(summary.reservationId, index, e.target.value)}
                   />
