@@ -12,16 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCpfCnpj, formatPhone } from "@/lib/masks";
+import { isValidCnpjShape, normalizeCpfCnpj } from "@/lib/validation/cpf-cnpj";
 
 const schema = z.object({
   name: z.string().min(2, "Informe o nome da empresa/produtora."),
-  document: z
-    .string()
-    .min(1, "Informe o CPF ou CNPJ.")
-    .refine((v) => {
-      const digits = v.replace(/\D/g, "");
-      return digits.length === 11 || digits.length === 14;
-    }, "CPF ou CNPJ inválido."),
+  document: z.string().min(1, "Informe o CNPJ.").refine(isValidCnpjShape, "CNPJ inválido."),
   contactEmail: z.string().min(1, "Informe um e-mail de contato.").email("E-mail inválido."),
   contactPhone: z.string().min(8, "Informe um telefone válido."),
 });
@@ -47,7 +42,7 @@ export function CreateCompanyForm() {
     setIsSubmitting(true);
     const result = await createCompany({
       ...values,
-      document: values.document.replace(/\D/g, ""),
+      document: normalizeCpfCnpj(values.document),
       about: "",
     });
     setIsSubmitting(false);

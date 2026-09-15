@@ -50,20 +50,27 @@ export function formatBatchStatus(status: string): string {
   return BATCH_STATUS_LABELS[status] ?? status;
 }
 
-/** Máscara progressiva enquanto o usuário digita — CPF (11 dígitos) ou CNPJ (14 dígitos). */
+/**
+ * Máscara progressiva enquanto o usuário digita — CPF (11 dígitos, só numérico) ou CNPJ (14
+ * posições). Uma letra em qualquer posição já indica o novo CNPJ alfanumérico da Receita (12
+ * alfanuméricos + 2 dígitos verificadores) — nesse caso sempre usa o agrupamento de CNPJ, mesmo
+ * com menos de 14 caracteres digitados ainda. Sem letra, comportamento idêntico a antes.
+ */
 export function maskCpfCnpj(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 14);
-  if (digits.length <= 11) {
-    return digits
+  const raw = value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 14);
+  const hasLetter = /[A-Z]/.test(raw);
+
+  if (!hasLetter && raw.length <= 11) {
+    return raw
       .replace(/(\d{3})(\d)/, "$1.$2")
       .replace(/(\d{3})(\d)/, "$1.$2")
       .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
   }
-  return digits
-    .replace(/(\d{2})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1/$2")
-    .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
+  return raw
+    .replace(/([0-9A-Z]{2})([0-9A-Z])/, "$1.$2")
+    .replace(/([0-9A-Z]{3})([0-9A-Z])/, "$1.$2")
+    .replace(/([0-9A-Z]{3})([0-9A-Z])/, "$1/$2")
+    .replace(/([0-9A-Z]{4})([0-9A-Z]{1,2})$/, "$1-$2");
 }
 
 /** Máscara progressiva enquanto o usuário digita — celular (11 dígitos) ou fixo (10 dígitos). */

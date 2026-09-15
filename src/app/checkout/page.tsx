@@ -25,6 +25,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { formatCurrencyBRL, maskCpfCnpj, maskPhone } from "@/lib/format";
 import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
 import { lookupCep } from "@/lib/viacep";
+import { isValidCpfCnpjShape, normalizeCpfCnpj } from "@/lib/validation/cpf-cnpj";
 
 const schema = z.object({
   buyerName: z.string().min(2, "Informe seu nome completo."),
@@ -32,10 +33,7 @@ const schema = z.object({
   buyerCpfCnpj: z
     .string()
     .min(1, "Informe seu CPF ou CNPJ.")
-    .refine((v) => {
-      const digits = v.replace(/\D/g, "");
-      return digits.length === 11 || digits.length === 14;
-    }, "CPF ou CNPJ inválido."),
+    .refine(isValidCpfCnpjShape, "CPF ou CNPJ inválido."),
   buyerPhone: z.string().min(8, "Informe um telefone válido."),
   buyerAddress: z.string().min(2, "Informe o endereço."),
   buyerAddressNumber: z.string().min(1, "Informe o número."),
@@ -141,7 +139,7 @@ export default function CheckoutPage() {
       }
     }
 
-    const buyerCpfCnpj = values.buyerCpfCnpj.replace(/\D/g, "");
+    const buyerCpfCnpj = normalizeCpfCnpj(values.buyerCpfCnpj);
     const buyerPostalCode = values.buyerPostalCode.replace(/\D/g, "");
     const buyerPhone = values.buyerPhone.replace(/\D/g, "");
 

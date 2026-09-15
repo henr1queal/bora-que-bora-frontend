@@ -22,19 +22,17 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { formatCpfCnpj, formatPhone } from "@/lib/masks";
+import { isValidCpfCnpjShape, normalizeCpfCnpj } from "@/lib/validation/cpf-cnpj";
 import type { CompanyOutput } from "@/lib/types";
 
 const ABOUT_MAX = 1000;
 
+// Só edição (não cadastro novo) — o backend não trava documento inválido/nulo aqui de propósito
+// (empresas já existentes continuam editando o resto do perfil sem precisar regularizar o CNPJ na
+// hora). Aceita CPF ou CNPJ (formato/tamanho), sem checksum — mesma leniência de sempre.
 const schema = z.object({
   name: z.string().min(2, "Informe o nome da empresa/produtora."),
-  document: z
-    .string()
-    .min(1, "Informe o CPF ou CNPJ.")
-    .refine((v) => {
-      const digits = v.replace(/\D/g, "");
-      return digits.length === 11 || digits.length === 14;
-    }, "CPF ou CNPJ inválido."),
+  document: z.string().min(1, "Informe o CPF ou CNPJ.").refine(isValidCpfCnpjShape, "CPF ou CNPJ inválido."),
   contactEmail: z.string().min(1, "Informe um e-mail de contato.").email("E-mail inválido."),
   contactPhone: z.string().min(8, "Informe um telefone válido."),
   about: z.string().max(ABOUT_MAX, `Máximo de ${ABOUT_MAX} caracteres.`),
@@ -70,7 +68,7 @@ export function EditCompanyProfileDialog({
     setIsSubmitting(true);
     const result = await updateCompany(company.id, {
       ...values,
-      document: values.document.replace(/\D/g, ""),
+      document: normalizeCpfCnpj(values.document),
     });
     setIsSubmitting(false);
 
