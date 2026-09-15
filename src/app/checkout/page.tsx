@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { formatCurrencyBRL, maskCpfCnpj, maskPhone } from "@/lib/format";
 import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
 
@@ -229,11 +230,31 @@ export default function CheckoutPage() {
           </p>
           <p className="text-xs text-muted-foreground">
             A taxa de serviço é cobrada pelo gateway de pagamento no momento da cobrança.
-            {summaries.length > 1 &&
-              " Como são tipos de ingresso diferentes, o pagamento acontece em etapas — uma cobrança por tipo."}
           </p>
         </CardContent>
       </Card>
+
+      {summaries.length > 1 && (
+        <Alert className="mb-6 border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200">
+          <AlertTitle className="font-semibold">
+            Você vai fazer {summaries.length} pagamentos separados
+          </AlertTitle>
+          <AlertDescription className="text-amber-900/90 dark:text-amber-200/90">
+            <p className="mb-2">Um por tipo de ingresso, processados um de cada vez:</p>
+            <ul className="space-y-0.5">
+              {summaries.map((summary) => (
+                <li key={summary.reservationId} className="flex justify-between">
+                  <span>
+                    {summary.quantity}x {summary.ticketTypeName}
+                  </span>
+                  <span>{formatCurrencyBRL(Number(summary.unitPrice) * summary.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2">Se um deles falhar, os outros continuam normalmente.</p>
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Card className="mb-6">
         <CardHeader>

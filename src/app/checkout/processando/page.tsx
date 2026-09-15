@@ -6,6 +6,7 @@ import { Loader2, ExternalLink, PartyPopper } from "lucide-react";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { OrderTicketsList } from "@/components/order-tickets-list";
+import { MultiOrderProgress } from "@/components/multi-order-progress";
 import { paymentQueue } from "@/lib/cart";
 import { formatCurrencyBRL } from "@/lib/format";
 import { useOrderSettlement } from "@/hooks/use-order-settlement";
@@ -99,12 +100,12 @@ export default function ProcessingPage() {
     );
   }
 
-  const stepLabel = queue.length > 1 ? `Pedido ${index + 1} de ${queue.length}` : null;
+  const progress = queue.length > 1 ? <MultiOrderProgress total={queue.length} current={index} /> : null;
 
   if (phase === "paid" && order) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
+        {progress}
         <PartyPopper className="mx-auto mb-2 size-8 text-emerald-600 dark:text-emerald-400" />
         <p className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">Pagamento confirmado!</p>
         <div className="mx-auto mt-4 max-w-xs rounded-lg border bg-muted/30 p-4 text-left text-sm">
@@ -128,7 +129,7 @@ export default function ProcessingPage() {
   if (phase === "uncertain") {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
+        {progress}
         <Loader2 className="mx-auto mb-4 size-8 animate-spin text-primary" />
         <p className="font-medium">Confirmando o pagamento...</p>
         <p className="mt-2 text-sm text-muted-foreground">Isso pode levar mais alguns segundos.</p>
@@ -139,7 +140,7 @@ export default function ProcessingPage() {
   if (phase === "settled-unpaid") {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
+        {progress}
         <p className="text-lg font-semibold">Não conseguimos confirmar esse pagamento automaticamente.</p>
         <p className="mt-2 text-sm text-muted-foreground">
           Confira em Meus pedidos daqui a alguns minutos — se ele foi concluído, o status muda pra
@@ -155,13 +156,13 @@ export default function ProcessingPage() {
   if (order?.status === "PENDING" && order.paymentUrl) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
+        {progress}
         <Loader2 className="mx-auto mb-4 size-8 animate-spin text-primary" />
         <p className="font-medium">Pronto para pagamento</p>
         <p className="mt-2 text-sm text-muted-foreground">
           {isLastInQueue
             ? "Redirecionando você para o pagamento..."
-            : "Abra o link abaixo pra pagar. Assim que confirmarmos, seguimos automaticamente pro próximo pedido."}
+            : "Isso abre numa aba nova só pra pagar este pedido. Deixe esta aba aberta — ela avança sozinha assim que confirmarmos, ou volte aqui depois de pagar."}
         </p>
         <Button asChild className="mt-4 gap-2 bg-cta text-cta-foreground hover:bg-cta/90">
           <a href={order.paymentUrl} target={isLastInQueue ? undefined : "_blank"} rel="noopener noreferrer">
@@ -181,7 +182,7 @@ export default function ProcessingPage() {
   if (phase === "timed-out") {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
-        {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
+        {progress}
         <p className="font-medium">Isso está demorando mais que o esperado.</p>
         <p className="mt-2 text-sm text-muted-foreground">
           Seu pedido pode ainda estar sendo processado. Confira em Meus pedidos daqui a pouco.
@@ -195,7 +196,7 @@ export default function ProcessingPage() {
 
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center">
-      {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
+      {progress}
       <Loader2 className="mx-auto mb-4 size-8 animate-spin text-primary" />
       <p className="font-medium">Confirmando sua reserva...</p>
       <p className="mt-2 text-sm text-muted-foreground">Isso costuma ser rápido. Não feche esta página.</p>
