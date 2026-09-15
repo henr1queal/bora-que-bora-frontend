@@ -237,6 +237,10 @@ export function listOrderTickets(orderId: string): Promise<ApiResult<TicketOutpu
   return request<TicketOutput[]>(`/orders/${orderId}/tickets`);
 }
 
+export function updateTicketHolderName(ticketId: string, holderName: string): Promise<ApiResult<TicketOutput>> {
+  return request<TicketOutput>(`/tickets/${ticketId}/holder-name`, { method: "PATCH", body: { holderName } });
+}
+
 /**
  * Link direto (não passa por fetch) — o cookie HttpOnly de sessão vai junto na navegação normal do
  * navegador mesmo entre portas diferentes, já que é SameSite=Lax e isso é uma navegação de topo.

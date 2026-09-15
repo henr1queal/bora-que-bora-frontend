@@ -5,6 +5,7 @@ import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { getTicketPdfUrl, listOrderTickets, refreshSession } from "@/lib/api/core-client";
 import { Badge } from "@/components/ui/badge";
+import { EditTicketHolderDialog } from "@/components/edit-ticket-holder-dialog";
 import type { TicketOutput } from "@/lib/types";
 
 /**
@@ -49,6 +50,10 @@ export function OrderTicketsList({ orderId }: { orderId: string }) {
     );
   }
 
+  function handleHolderNameChanged(ticketId: string, holderName: string) {
+    setTickets((prev) => prev && prev.map((t) => (t.id === ticketId ? { ...t, holderName } : t)));
+  }
+
   return (
     <div className="space-y-2">
       {tickets.map((ticket) => (
@@ -61,6 +66,13 @@ export function OrderTicketsList({ orderId }: { orderId: string }) {
             <Badge variant={ticket.status === "VALID" ? "default" : "secondary"}>
               {STATUS_LABEL[ticket.status]}
             </Badge>
+            {ticket.status === "VALID" && (
+              <EditTicketHolderDialog
+                ticketId={ticket.id}
+                currentHolderName={ticket.holderName ?? ""}
+                onChanged={(holderName) => handleHolderNameChanged(ticket.id, holderName)}
+              />
+            )}
             <button
               type="button"
               onClick={() => openTicketPdf(ticket.id)}
