@@ -15,6 +15,7 @@ import type {
   MyDoorControlEventOutput,
   OrderOutput,
   Page,
+  PlatformStatsOutput,
   TicketOutput,
   TicketTypeOutput,
   UserAdminOutput,
@@ -307,6 +308,10 @@ export function listUsersAdmin(query?: string, page = 0, size = 20): Promise<Api
 
 export function banUser(id: string): Promise<ApiResult<void>> {
   return request<void>(`/admin/users/${id}/ban`, { method: "POST" });
+}
+
+export function getPlatformStats(): Promise<ApiResult<PlatformStatsOutput>> {
+  return request<PlatformStatsOutput>("/admin/platform-stats");
 }
 
 export function unbanUser(id: string): Promise<ApiResult<void>> {

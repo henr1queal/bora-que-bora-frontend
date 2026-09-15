@@ -74,6 +74,15 @@ export interface EventStatsOutput {
   amountPending: string;
 }
 
+/** Só ROOT — faturamento da plataforma inteira, sempre baseado em pedidos PAID. */
+export interface PlatformStatsOutput {
+  ticketsSold: number;
+  ordersPaid: number;
+  grossRevenue: string;
+  platformProfit: string;
+  producerPayout: string;
+}
+
 export interface TicketTypeOutput {
   id: string;
   eventId: string;

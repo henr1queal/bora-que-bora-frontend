@@ -72,6 +72,10 @@ export default function AdminPage() {
           <Users />
         </TabsContent>
       </Tabs>
+
+      <Link href="/admin/faturamento" className="mt-8 inline-block text-xs text-muted-foreground underline">
+        ver números da plataforma
+      </Link>
     </div>
   );
 }
