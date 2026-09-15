@@ -5,68 +5,32 @@ import Link from "next/link";
 import { Loader2, ExternalLink, PartyPopper } from "lucide-react";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
-import { listMyOrders } from "@/lib/api/core-client";
+import { OrderTicketsList } from "@/components/order-tickets-list";
 import { paymentQueue } from "@/lib/cart";
+import { formatCurrencyBRL } from "@/lib/format";
+import { useOrderSettlement } from "@/hooks/use-order-settlement";
 import { Button } from "@/components/ui/button";
-import type { OrderOutput } from "@/lib/types";
 
-const POLL_INTERVAL_MS = 2500;
-const MAX_ATTEMPTS = 48; // ~2 minutos por pedido
+const TERMINAL_PHASES = new Set(["paid", "settled-unpaid", "timed-out"]);
 
 export default function ProcessingPage() {
   const session = useRequireSession();
 
   const [queue, setQueue] = useState<string[] | null>(null);
   const [index, setIndex] = useState(0);
-  const [order, setOrder] = useState<OrderOutput | null>(null);
-  const [gaveUp, setGaveUp] = useState(false);
-  const attempts = useRef(0);
 
   useEffect(() => {
     setQueue(paymentQueue.read() ?? []);
   }, []);
 
   const reservationId = queue?.[index];
+  const { order, phase } = useOrderSettlement(reservationId, !!session);
 
+  // Assim que o pedido atual chega num status terminal (pago, não confirmado, ou demorou demais),
+  // segue sozinho pro próximo da fila depois de um instante — dá tempo do comprador ver o
+  // resultado antes de trocar de tela. "uncertain" NÃO é terminal — ainda pode virar PAID.
   useEffect(() => {
-    if (!session || !reservationId) return;
-
-    let cancelled = false;
-    setOrder(null);
-    setGaveUp(false);
-    attempts.current = 0;
-
-    async function poll() {
-      const result = await listMyOrders(0, 20);
-      if (cancelled) return;
-
-      if (result.ok) {
-        const found = result.data.content.find((o) => o.reservationId === reservationId);
-        if (found) {
-          setOrder(found);
-          if (found.status !== "PENDING") return; // chegou a um status final — para de pollar esse item
-        }
-      }
-
-      attempts.current += 1;
-      if (attempts.current >= MAX_ATTEMPTS) setGaveUp(true);
-    }
-
-    poll();
-    const interval = setInterval(() => {
-      if (!cancelled) poll();
-    }, POLL_INTERVAL_MS);
-
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [session, reservationId]);
-
-  // Assim que o pedido atual sai de PENDING (pago/falhou), segue sozinho pro próximo da fila
-  // depois de um instante — dá tempo do comprador ver o resultado antes de trocar de tela.
-  useEffect(() => {
-    if (!order || order.status === "PENDING") return;
+    if (!TERMINAL_PHASES.has(phase)) return;
     const timeout = setTimeout(() => {
       setIndex((i) => {
         const next = i + 1;
@@ -75,7 +39,7 @@ export default function ProcessingPage() {
       });
     }, 1500);
     return () => clearTimeout(timeout);
-  }, [order, queue]);
+  }, [phase, queue]);
 
   // Só o último pedido da fila redireciona sozinho: a Asaas manda o navegador de volta pra
   // /pedidos/retorno (fora desta página), então redirecionar um pedido do meio da fila perderia o
@@ -137,15 +101,53 @@ export default function ProcessingPage() {
 
   const stepLabel = queue.length > 1 ? `Pedido ${index + 1} de ${queue.length}` : null;
 
-  if (order && order.status !== "PENDING") {
-    const paid = order.status === "PAID";
+  if (phase === "paid" && order) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
-        <p className={paid ? "text-lg font-semibold text-emerald-600 dark:text-emerald-400" : "text-lg font-semibold text-destructive"}>
-          {paid ? "Pagamento confirmado!" : "Este pagamento não foi concluído."}
+        <PartyPopper className="mx-auto mb-2 size-8 text-emerald-600 dark:text-emerald-400" />
+        <p className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">Pagamento confirmado!</p>
+        <div className="mx-auto mt-4 max-w-xs rounded-lg border bg-muted/30 p-4 text-left text-sm">
+          <p className="font-medium">{order.eventName}</p>
+          <p className="text-muted-foreground">
+            {order.quantity}x {order.ticketTypeName}
+            {order.batchName && ` · ${order.batchName}`}
+          </p>
+          <p className="mt-1 font-semibold">{formatCurrencyBRL(order.totalAmount)}</p>
+        </div>
+        <div className="mx-auto mt-4 max-w-xs text-left">
+          <OrderTicketsList orderId={order.id} />
+        </div>
+        <Button asChild className="mt-6">
+          <Link href="/pedidos">Ver meus pedidos</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  if (phase === "uncertain") {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
+        <Loader2 className="mx-auto mb-4 size-8 animate-spin text-primary" />
+        <p className="font-medium">Confirmando o pagamento...</p>
+        <p className="mt-2 text-sm text-muted-foreground">Isso pode levar mais alguns segundos.</p>
+      </div>
+    );
+  }
+
+  if (phase === "settled-unpaid") {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
+        <p className="text-lg font-semibold">Não conseguimos confirmar esse pagamento automaticamente.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Confira em Meus pedidos daqui a alguns minutos — se ele foi concluído, o status muda pra
+          &ldquo;Pago&rdquo; assim que recebermos a confirmação.
         </p>
-        <Loader2 className="mx-auto mt-4 size-5 animate-spin text-muted-foreground" />
+        <Button asChild className="mt-4">
+          <Link href="/pedidos">Ver meus pedidos</Link>
+        </Button>
       </div>
     );
   }
@@ -176,7 +178,7 @@ export default function ProcessingPage() {
     );
   }
 
-  if (gaveUp) {
+  if (phase === "timed-out") {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         {stepLabel && <p className="mb-2 text-sm font-medium text-muted-foreground">{stepLabel}</p>}
