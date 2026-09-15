@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Loader2, ShieldAlert, DoorOpen, DoorClosed } from "lucide-react";
+import { Loader2, ShieldAlert, DoorOpen, DoorClosed, LayoutDashboard } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-context";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
@@ -309,6 +310,12 @@ function PublishedEvents() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" className="gap-1.5" asChild>
+                  <Link href={`/painel/eventos/${event.id}`}>
+                    <LayoutDashboard className="size-4" />
+                    Ver painel
+                  </Link>
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"

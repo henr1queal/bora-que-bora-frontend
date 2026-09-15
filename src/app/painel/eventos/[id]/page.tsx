@@ -75,8 +75,9 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
     }
     // GET /events/{id} também serve a página pública — evento publicado retorna 200 pra qualquer
     // um. A checagem de dono acontece aqui, no frontend, antes de renderizar qualquer controle
-    // administrativo (edição, publicar/cancelar, ingressos, pedidos, equipe).
-    if (eventResult.data.companyId !== authSession.companyId) {
+    // administrativo (edição, publicar/cancelar, ingressos, pedidos, equipe). ROOT entra em
+    // qualquer painel (mesmo padrão de bypass já usado no backend, ver EventService.requireOwnerOrRoot).
+    if (eventResult.data.companyId !== authSession.companyId && authSession.role !== "ROOT") {
       setNotFound(true);
       return;
     }
