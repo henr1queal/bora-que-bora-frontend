@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { formatCurrencyBRL, maskCpfCnpj, maskPhone } from "@/lib/format";
 import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
@@ -40,6 +41,7 @@ const schema = z.object({
   buyerAddressNumber: z.string().min(1, "Informe o número."),
   buyerPostalCode: z.string().min(8, "Informe o CEP."),
   buyerProvince: z.string().min(2, "Informe o bairro."),
+  ageConfirmed: z.boolean().refine((v) => v === true, "Confirme a idade mínima dos titulares antes de continuar."),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -89,10 +91,11 @@ export default function CheckoutPage() {
     handleSubmit,
     reset,
     setValue,
+    control,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { buyerName: authSession?.name ?? "", buyerEmail: authSession?.email ?? "" },
+    defaultValues: { buyerName: authSession?.name ?? "", buyerEmail: authSession?.email ?? "", ageConfirmed: false },
   });
 
   // authSession chega assíncrono (via /auth/refresh) — defaultValues do useForm só valem no
@@ -108,6 +111,7 @@ export default function CheckoutPage() {
       buyerAddressNumber: authSession.addressNumber ?? "",
       buyerPostalCode: authSession.postalCode ?? "",
       buyerProvince: authSession.province ?? "",
+      ageConfirmed: false,
     });
     setProfileHydrated(true);
   }, [authSession, profileHydrated, reset]);
@@ -376,6 +380,26 @@ export default function CheckoutPage() {
                 )}
               </div>
             </div>
+            <Controller
+              control={control}
+              name="ageConfirmed"
+              render={({ field }) => (
+                <div className="flex items-start gap-2">
+                  <Checkbox
+                    id="ageConfirmed"
+                    checked={field.value}
+                    onCheckedChange={(checked) => field.onChange(checked === true)}
+                    className="mt-0.5"
+                  />
+                  <Label htmlFor="ageConfirmed" className="text-sm font-normal text-muted-foreground">
+                    Confirmo que todos os titulares têm a idade mínima exigida para este evento.
+                  </Label>
+                </div>
+              )}
+            />
+            {errors.ageConfirmed && (
+              <p className="text-sm text-destructive">{errors.ageConfirmed.message}</p>
+            )}
             <Button
               type="submit"
               size="lg"
