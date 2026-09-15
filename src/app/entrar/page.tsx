@@ -71,7 +71,12 @@ function LoginForm() {
               {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="password">Senha</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password">Senha</Label>
+                <Link href="/esqueci-a-senha" className="text-xs text-muted-foreground hover:underline">
+                  Esqueci minha senha
+                </Link>
+              </div>
               <Input id="password" type="password" autoComplete="current-password" {...register("password")} />
               {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
             </div>

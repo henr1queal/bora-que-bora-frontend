@@ -55,6 +55,14 @@ export function login(email: string, password: string): Promise<ApiResult<UserOu
   return request<UserOutput>("/auth/login", { method: "POST", body: { email, password } });
 }
 
+export function forgotPassword(email: string): Promise<ApiResult<void>> {
+  return request<void>("/auth/forgot-password", { method: "POST", body: { email } });
+}
+
+export function resetPassword(token: string, newPassword: string): Promise<ApiResult<void>> {
+  return request<void>("/auth/reset-password", { method: "POST", body: { token, newPassword } });
+}
+
 /**
  * Também funciona como "quem sou eu": se o cookie de refresh for válido, restaura a sessão.
  * Passa por refreshAuth (não por request) de propósito — compartilha a mesma renovação em voo
