@@ -23,6 +23,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { formatCurrencyBRL, maskCpfCnpj, maskPhone } from "@/lib/format";
 import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
+import { lookupCep } from "@/lib/viacep";
 
 const schema = z.object({
   buyerName: z.string().min(2, "Informe seu nome completo."),
@@ -87,6 +88,7 @@ export default function CheckoutPage() {
     register,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -112,6 +114,15 @@ export default function CheckoutPage() {
 
   const cpfCnpjField = register("buyerCpfCnpj");
   const phoneField = register("buyerPhone");
+  const postalCodeField = register("buyerPostalCode");
+
+  async function handlePostalCodeBlur(e: React.FocusEvent<HTMLInputElement>) {
+    postalCodeField.onBlur(e);
+    const address = await lookupCep(e.target.value);
+    if (!address) return;
+    if (address.street) setValue("buyerAddress", address.street);
+    if (address.neighborhood) setValue("buyerProvince", address.neighborhood);
+  }
 
   if (!session) return <AuthRedirecting />;
 
@@ -359,7 +370,7 @@ export default function CheckoutPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="buyerPostalCode">CEP</Label>
-                <Input id="buyerPostalCode" {...register("buyerPostalCode")} />
+                <Input id="buyerPostalCode" {...postalCodeField} onBlur={handlePostalCodeBlur} />
                 {errors.buyerPostalCode && (
                   <p className="text-sm text-destructive">{errors.buyerPostalCode.message}</p>
                 )}
