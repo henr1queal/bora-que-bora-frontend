@@ -1,3 +1,28 @@
+function formatHoursAsDuration(hours: number): string {
+  if (hours > 0 && hours % 24 === 0) {
+    const days = hours / 24;
+    return `${days} dia${days > 1 ? "s" : ""}`;
+  }
+  return `${hours}h`;
+}
+
+/** Explícito pro comprador (na página do evento e no pedido de estorno) — evita contato manual com o suporte pra saber o prazo. */
+export function formatRefundPolicy(refundCutoffHours: number): string {
+  return `Estornos aceitos até ${formatHoursAsDuration(refundCutoffHours)} antes do evento, ou 7 dias `
+    + "da compra — o que vier primeiro. Ingresso já validado na portaria nunca pode ser estornado.";
+}
+
+export function formatHolderNameChangePolicy(enabled: boolean, cutoffHours: number | null): string {
+  if (!enabled) {
+    return "Troca de titular do ingresso não é permitida para este evento.";
+  }
+  if (cutoffHours != null) {
+    return `Troca de titular permitida até ${formatHoursAsDuration(cutoffHours)} antes do evento (ou `
+      + "até o check-in, o que vier primeiro).";
+  }
+  return "Troca de titular do ingresso permitida até o check-in.";
+}
+
 export function formatCurrencyBRL(value: string | number): string {
   const n = typeof value === "string" ? Number(value) : value;
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);

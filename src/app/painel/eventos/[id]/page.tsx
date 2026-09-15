@@ -368,6 +368,9 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
                   street: event.street,
                   startsAt: event.startsAt,
                   ageRating: event.ageRating,
+                  refundCutoffHours: event.refundCutoffHours,
+                  holderNameChangeEnabled: event.holderNameChangeEnabled,
+                  holderNameChangeCutoffHours: event.holderNameChangeCutoffHours,
                 }}
                 onSubmit={handleUpdate}
                 submitLabel="Salvar alterações"

@@ -139,6 +139,9 @@ export interface EventFormInput {
   street: string;
   startsAt: string;
   ageRating: AgeRating;
+  refundCutoffHours: number;
+  holderNameChangeEnabled: boolean;
+  holderNameChangeCutoffHours: number | null;
 }
 
 export function getEventAuthed(id: string): Promise<ApiResult<EventOutput>> {

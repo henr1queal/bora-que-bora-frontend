@@ -19,7 +19,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { formatCurrencyBRL, formatDateTime, formatOrderStatus } from "@/lib/format";
+import { formatCurrencyBRL, formatDateTime, formatOrderStatus, formatRefundPolicy } from "@/lib/format";
 import type { OrderOutput, OrderStatus, Page } from "@/lib/types";
 
 const STATUS_VARIANT: Record<OrderStatus, "default" | "secondary" | "destructive" | "outline"> = {
@@ -38,6 +38,7 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [refundingId, setRefundingId] = useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [refundDialogOrderId, setRefundDialogOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!session) return;
@@ -56,6 +57,7 @@ export default function OrdersPage() {
       toast.error(result.message);
       return;
     }
+    setRefundDialogOrderId(null);
     toast.success("Estorno solicitado. Você será notificado quando for concluído.");
     listMyOrders(page, 10).then((r) => {
       if (r.ok) setPageData(r.data);
@@ -133,7 +135,10 @@ export default function OrdersPage() {
                   )}
                 </div>
                 {order.status === "PAID" && (
-                  <Dialog>
+                  <Dialog
+                    open={refundDialogOrderId === order.id}
+                    onOpenChange={(next) => setRefundDialogOrderId(next ? order.id : null)}
+                  >
                     <DialogTrigger asChild>
                       <Button size="sm" variant="outline" disabled={refundingId === order.id}>
                         Solicitar estorno
@@ -143,8 +148,10 @@ export default function OrdersPage() {
                       <DialogHeader>
                         <DialogTitle>Solicitar estorno deste pedido?</DialogTitle>
                         <DialogDescription>
-                          O estorno é processado de forma assíncrona. Só é possível dentro do prazo (até
-                          7 dias da compra, ou até 48h antes do evento se ele acontecer antes disso).
+                          O estorno é processado de forma assíncrona.{" "}
+                          {order.refundCutoffHours != null
+                            ? formatRefundPolicy(order.refundCutoffHours)
+                            : "Só é possível dentro do prazo combinado com a produtora."}
                         </DialogDescription>
                       </DialogHeader>
                       <DialogFooter>

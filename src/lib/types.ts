@@ -87,6 +87,9 @@ export interface EventOutput {
   rejectionReason: string | null;
   gatesOpen: boolean;
   ageRating: AgeRating | null;
+  refundCutoffHours: number;
+  holderNameChangeEnabled: boolean;
+  holderNameChangeCutoffHours: number | null;
 }
 
 export interface EventStatsOutput {
@@ -145,6 +148,7 @@ export interface OrderOutput {
   buyerName: string | null;
   buyerEmail: string | null;
   createdAt: string;
+  refundCutoffHours: number | null;
 }
 
 export interface BookingOutput {

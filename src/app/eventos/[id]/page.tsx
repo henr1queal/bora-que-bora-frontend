@@ -8,7 +8,14 @@ import { ApiError } from "@/lib/api/http";
 import { getCompany, getEvent, listBatches, listTicketTypes } from "@/lib/api/core";
 import { DEFAULT_OG_IMAGE, SITE_URL } from "@/lib/constants";
 import { AGE_RATING_COLORS, AGE_RATING_LABELS, BRAZILIAN_STATE_NAMES } from "@/lib/types";
-import { formatDateLong, formatTime, maskCpfCnpj, maskPhone } from "@/lib/format";
+import {
+  formatDateLong,
+  formatHolderNameChangePolicy,
+  formatRefundPolicy,
+  formatTime,
+  maskCpfCnpj,
+  maskPhone,
+} from "@/lib/format";
 import { stripHtml, truncate } from "@/lib/html";
 import type { BatchOutput, TicketTypeOutput } from "@/lib/types";
 
@@ -148,6 +155,10 @@ export default async function EventPage({ params }: PageProps) {
         </div>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{event.name}</h1>
         {company && <p className="mt-2 text-muted-foreground">Produzido por {company.name}</p>}
+        <p className="mt-2 text-xs text-muted-foreground">
+          {formatRefundPolicy(event.refundCutoffHours)}{" "}
+          {formatHolderNameChangePolicy(event.holderNameChangeEnabled, event.holderNameChangeCutoffHours)}
+        </p>
       </div>
 
       <div className="mb-8 grid gap-3 rounded-2xl border bg-card p-5 shadow-md sm:grid-cols-2">
