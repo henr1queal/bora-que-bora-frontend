@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { request, type ApiResult } from "./http";
+import { request, type ApiResult, type RequestOptions } from "./http";
+import { refreshAccessTokenServerSide } from "./server-auth-refresh";
 import { requireEnv } from "../env";
 import type { BookingOutput } from "../types";
 
@@ -12,16 +13,29 @@ async function authHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+/**
+ * Diferente do client-side (browser-http.ts), este caminho (Server Action) não tinha NENHUM retry
+ * em 401 — se o access token expirasse silenciosamente (aba parada por um bom tempo, sem nenhuma
+ * requisição pra disparar uma renovação), o primeiro clique em "Reservar"/"Finalizar compra" falhava
+ * na hora com "Sessão expirada", mesmo com o refresh token (mais longo) ainda válido. Agora tenta
+ * renovar uma vez e repete a chamada original antes de desistir.
+ */
+async function requestWithRefresh<T>(path: string, opts: RequestOptions): Promise<ApiResult<T>> {
+  const first = await request<T>(TICKETS_API_URL, path, { ...opts, headers: await authHeaders() });
+  if (first.ok || first.status !== 401) return first;
+
+  const refreshed = await refreshAccessTokenServerSide();
+  if (!refreshed) return first;
+
+  return request<T>(TICKETS_API_URL, path, { ...opts, headers: await authHeaders() });
+}
+
 export async function bookTickets(input: {
   eventId: string;
   ticketTypeId: string;
   quantity: number;
 }): Promise<ApiResult<BookingOutput>> {
-  return request<BookingOutput>(TICKETS_API_URL, "/tickets/booking", {
-    method: "POST",
-    body: input,
-    headers: await authHeaders(),
-  });
+  return requestWithRefresh<BookingOutput>("/tickets/booking", { method: "POST", body: input });
 }
 
 export interface CheckoutInput {
@@ -39,9 +53,5 @@ export interface CheckoutInput {
 
 /** Retorna 202 sem corpo útil — o pedido nasce de forma assíncrona, acompanhe via listMyOrders(). */
 export async function checkout(input: CheckoutInput): Promise<ApiResult<void>> {
-  return request<void>(TICKETS_API_URL, "/tickets/checkout", {
-    method: "POST",
-    body: input,
-    headers: await authHeaders(),
-  });
+  return requestWithRefresh<void>("/tickets/checkout", { method: "POST", body: input });
 }

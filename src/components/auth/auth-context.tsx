@@ -36,6 +36,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Sem isso, a sessão em memória nunca se atualiza depois do mount — se outra conta logar nesta
+  // mesma aba (ou outra aba do mesmo navegador) enquanto esta fica em segundo plano, ao voltar o
+  // foco ela continua mostrando os dados da sessão antiga até um F5 completo (ex.: nome errado no
+  // checkout). Revalida ao reganhar foco, com um intervalo mínimo pra não disparar toda hora ao
+  // trocar de aba rapidamente.
+  useEffect(() => {
+    const MIN_INTERVAL_MS = 30_000;
+    let lastCheck = Date.now();
+
+    function revalidateOnFocus() {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastCheck < MIN_INTERVAL_MS) return;
+      lastCheck = Date.now();
+      refreshSessionApi().then((result) => {
+        setSessionState(result.ok ? result.data : null);
+      });
+    }
+
+    document.addEventListener("visibilitychange", revalidateOnFocus);
+    return () => document.removeEventListener("visibilitychange", revalidateOnFocus);
+  }, []);
+
   const setSession = useCallback((user: UserOutput) => {
     setSessionState(user);
   }, []);
