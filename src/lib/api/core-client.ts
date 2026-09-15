@@ -73,6 +73,19 @@ export function refreshSession(): Promise<ApiResult<UserOutput>> {
   return refreshAuth<UserOutput>();
 }
 
+/**
+ * "Quem sou eu" via access token só — nunca rotaciona o refresh token (diferente de
+ * refreshSession/refreshAuth, que sempre bate em /auth/refresh). Passa por request() normal, cujo
+ * retry-on-401 já cai em refreshAuth() automaticamente se o access token estiver mesmo vencido —
+ * então isso só toca no refresh token quando é estritamente necessário. Usado pelo AuthProvider pra
+ * hidratar/revalidar: bater sempre em /auth/refresh (como antes) rotacionava o token a cada
+ * aba/foco, e como ele é de uso único, duas abas revalidando quase ao mesmo tempo faziam uma delas
+ * cair em "sessão expirada" mesmo com sessão válida.
+ */
+export function getCurrentSession(): Promise<ApiResult<UserOutput>> {
+  return request<UserOutput>("/auth/me");
+}
+
 export function logout(): Promise<ApiResult<void>> {
   return request<void>("/auth/logout", { method: "POST", retryOn401: false });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { refreshSession as refreshSessionApi } from "@/lib/api/core-client";
+import { getCurrentSession } from "@/lib/api/core-client";
 import type { UserOutput } from "@/lib/api/core-client";
 
 export type Session = UserOutput;
@@ -21,12 +21,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<Session | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
 
-  // Sessão vive só no cookie HttpOnly do core-api — não temos acesso ao valor no JS.
-  // No mount, tentamos restaurar chamando /auth/refresh: se o cookie de refresh for válido,
-  // ele rotaciona e devolve os dados do usuário; se não, seguimos deslogados.
+  // Sessão vive só no cookie HttpOnly do core-api — não temos acesso ao valor no JS. No mount,
+  // tentamos restaurar via GET /auth/me (autentica só com o access token; se ele já venceu, o
+  // retry-on-401 de request() cai em /auth/refresh sozinho). Usar getCurrentSession() em vez de
+  // bater direto em /auth/refresh aqui é essencial: o refresh token é de uso único (rotaciona e
+  // invalida o anterior na hora) — se batêssemos em /auth/refresh incondicionalmente a cada
+  // mount/aba, duas abas abertas quase ao mesmo tempo (ou um F5 duplo) fariam a segunda perder a
+  // sessão com "expirada" mesmo válida, por corrida no mesmo token. Era essa a causa real de
+  // "sessão expira do nada" reportada em produção.
   useEffect(() => {
     let cancelled = false;
-    refreshSessionApi().then((result) => {
+    getCurrentSession().then((result) => {
       if (cancelled) return;
       if (result.ok) setSessionState(result.data);
       setIsHydrated(true);
@@ -49,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState !== "visible") return;
       if (Date.now() - lastCheck < MIN_INTERVAL_MS) return;
       lastCheck = Date.now();
-      refreshSessionApi().then((result) => {
+      getCurrentSession().then((result) => {
         setSessionState(result.ok ? result.data : null);
       });
     }
