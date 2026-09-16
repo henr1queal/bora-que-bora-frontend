@@ -70,6 +70,19 @@ export interface CompanyOutput {
   contactPhone: string;
   about: string | null;
   asaasWalletId: string | null;
+  walletVerifiedAt: string | null; // ISO instant — nulo até o pagamento de teste confirmar o walletId
+}
+
+export type WalletVerificationStatus = "PENDING_CHECKOUT" | "AWAITING_PAYMENT" | "PAID" | "REFUNDED" | "FAILED";
+
+export interface WalletVerificationOutput {
+  id: string;
+  amount: number;
+  status: WalletVerificationStatus;
+  checkoutUrl: string | null;
+  failureReason: string | null;
+  createdAt: string; // ISO instant
+  paidAt: string | null;
 }
 
 export interface EventOutput {

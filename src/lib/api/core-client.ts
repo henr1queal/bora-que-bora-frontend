@@ -28,6 +28,7 @@ import type {
   ReferrerOutput,
   TicketTypeOutput,
   UserAdminOutput,
+  WalletVerificationOutput,
 } from "../types";
 
 export interface UserOutput {
@@ -135,6 +136,16 @@ export function linkPaymentAccount(companyId: string, walletId: string): Promise
     method: "POST",
     body: { walletId },
   });
+}
+
+/** Gera uma cobrança de teste (valor pequeno, estornado automaticamente) pra confirmar que o walletId recebe de verdade. */
+export function requestWalletVerification(companyId: string): Promise<ApiResult<WalletVerificationOutput>> {
+  return request<WalletVerificationOutput>(`/companies/${companyId}/payment-account/test`, { method: "POST" });
+}
+
+/** data vem undefined (204) quando nenhum teste de recebimento foi solicitado ainda. */
+export function getLatestWalletVerification(companyId: string): Promise<ApiResult<WalletVerificationOutput>> {
+  return request<WalletVerificationOutput>(`/companies/${companyId}/payment-account/test`);
 }
 
 // ---------- Eventos ----------

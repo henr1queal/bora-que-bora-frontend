@@ -1,15 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, ExternalLink, Pencil } from "lucide-react";
-import { linkPaymentAccount } from "@/lib/api/core-client";
+import { AlertTriangle, CheckCircle2, ExternalLink, Pencil, ShieldAlert, ShieldCheck, ShieldQuestion } from "lucide-react";
+import {
+  getLatestWalletVerification,
+  linkPaymentAccount,
+  requestWalletVerification,
+} from "@/lib/api/core-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog,
@@ -20,10 +25,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { CompanyOutput } from "@/lib/types";
+import { formatCurrencyBRL } from "@/lib/format";
+import type { CompanyOutput, WalletVerificationOutput } from "@/lib/types";
 
 const schema = z.object({ walletId: z.string().min(1, "Informe o walletId.") });
 type FormValues = z.infer<typeof schema>;
+
+const POLL_INTERVAL_MS = 4000;
 
 export function WalletAccountCard({
   company,
@@ -36,7 +44,14 @@ export function WalletAccountCard({
     return <LinkWalletForm companyId={company.id} onLinked={onChanged} />;
   }
 
-  return <ChangeWalletDialog companyId={company.id} currentWalletId={company.asaasWalletId} onChanged={onChanged} />;
+  return (
+    <ChangeWalletDialog
+      companyId={company.id}
+      currentWalletId={company.asaasWalletId}
+      walletVerifiedAt={company.walletVerifiedAt}
+      onChanged={onChanged}
+    />
+  );
 }
 
 function LinkWalletForm({ companyId, onLinked }: { companyId: string; onLinked: () => void }) {
@@ -100,10 +115,12 @@ function LinkWalletForm({ companyId, onLinked }: { companyId: string; onLinked: 
 function ChangeWalletDialog({
   companyId,
   currentWalletId,
+  walletVerifiedAt,
   onChanged,
 }: {
   companyId: string;
   currentWalletId: string;
+  walletVerifiedAt: string | null;
   onChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -132,13 +149,18 @@ function ChangeWalletDialog({
   }
 
   return (
-    <div className="flex items-center justify-between rounded-lg border bg-muted/30 p-3">
-      <div>
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/30 p-3">
+      <div className="space-y-2">
         <p className="flex items-center gap-2 text-sm font-medium text-emerald-600 dark:text-emerald-400">
           <CheckCircle2 className="size-4" />
           Conta de pagamento vinculada
         </p>
-        <p className="mt-0.5 font-mono text-xs text-muted-foreground">{currentWalletId}</p>
+        <p className="font-mono text-xs text-muted-foreground">{currentWalletId}</p>
+        <WalletVerificationSection
+          companyId={companyId}
+          walletVerifiedAt={walletVerifiedAt}
+          onVerified={onChanged}
+        />
       </div>
       <Dialog
         open={open}
@@ -176,6 +198,155 @@ function ChangeWalletDialog({
           </form>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/**
+ * walletId vinculado não é o mesmo que walletId testado — a auditoria apontou que linkPaymentAccount
+ * nunca confirmou que a conta de fato recebe. Este componente conduz o pagamento de teste (valor
+ * pequeno, estornado automaticamente) e faz polling enquanto ele estiver pendente.
+ */
+function WalletVerificationSection({
+  companyId,
+  walletVerifiedAt,
+  onVerified,
+}: {
+  companyId: string;
+  walletVerifiedAt: string | null;
+  onVerified: () => void;
+}) {
+  const [verification, setVerification] = useState<WalletVerificationOutput | null | undefined>(undefined);
+  const [isRequesting, setIsRequesting] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function stopPolling() {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    if (walletVerifiedAt) return;
+    let cancelled = false;
+
+    async function poll() {
+      const result = await getLatestWalletVerification(companyId);
+      if (cancelled) return;
+      const data = result.ok ? (result.data ?? null) : null;
+      setVerification(data);
+      if (data?.status === "PAID") {
+        stopPolling();
+        toast.success("Recebimento confirmado! O valor de teste volta pra você automaticamente em instantes.");
+        onVerified();
+      } else if (data?.status === "FAILED" || data?.status === "REFUNDED" || !data) {
+        stopPolling();
+      }
+    }
+
+    poll();
+    pollRef.current = setInterval(poll, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      stopPolling();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId, walletVerifiedAt]);
+
+  async function handleTest() {
+    setIsRequesting(true);
+    const result = await requestWalletVerification(companyId);
+    setIsRequesting(false);
+
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+
+    setVerification(result.data);
+    stopPolling();
+    pollRef.current = setInterval(async () => {
+      const polled = await getLatestWalletVerification(companyId);
+      if (!polled.ok) return;
+      const data = polled.data ?? null;
+      setVerification(data);
+      if (data?.status === "PAID") {
+        stopPolling();
+        toast.success("Recebimento confirmado! O valor de teste volta pra você automaticamente em instantes.");
+        onVerified();
+      } else if (data?.status === "FAILED" || data?.status === "REFUNDED") {
+        stopPolling();
+      }
+    }, POLL_INTERVAL_MS);
+
+    if (result.data.checkoutUrl) {
+      window.open(result.data.checkoutUrl, "_blank", "noopener,noreferrer");
+    }
+  }
+
+  if (walletVerifiedAt) {
+    return (
+      <Badge
+        variant="outline"
+        className="gap-1 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400"
+      >
+        <ShieldCheck className="size-3.5" />
+        Recebimento verificado
+      </Badge>
+    );
+  }
+
+  if (verification === undefined) {
+    return <p className="text-xs text-muted-foreground">Verificando status do recebimento...</p>;
+  }
+
+  if (verification?.status === "PENDING_CHECKOUT" || verification?.status === "AWAITING_PAYMENT") {
+    return (
+      <div className="space-y-2">
+        <Badge
+          variant="outline"
+          className="gap-1 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400"
+        >
+          <ShieldAlert className="size-3.5" />
+          Aguardando pagamento de teste
+        </Badge>
+        <p className="text-xs text-muted-foreground">
+          Pague a cobrança de {formatCurrencyBRL(verification.amount)} pra confirmar o recebimento — o
+          valor volta pra você automaticamente logo em seguida.
+        </p>
+        {verification.checkoutUrl && (
+          <a
+            href={verification.checkoutUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          >
+            Pagar cobrança de teste
+            <ExternalLink className="size-3.5" />
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      <Badge
+        variant="outline"
+        className="gap-1 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400"
+      >
+        <ShieldQuestion className="size-3.5" />
+        Recebimento não testado
+      </Badge>
+      {verification?.status === "FAILED" && verification.failureReason && (
+        <p className="text-xs text-destructive">{verification.failureReason}</p>
+      )}
+      <div>
+        <Button type="button" variant="outline" size="sm" onClick={handleTest} disabled={isRequesting}>
+          {isRequesting ? "Gerando cobrança de teste..." : "Testar recebimento"}
+        </Button>
+      </div>
     </div>
   );
 }
