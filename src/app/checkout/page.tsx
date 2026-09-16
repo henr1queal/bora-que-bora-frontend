@@ -33,7 +33,10 @@ import { isValidCpfCnpjShape, normalizeCpfCnpj } from "@/lib/validation/cpf-cnpj
 import { isValidFullName } from "@/lib/validation/full-name";
 
 const schema = z.object({
-  buyerName: z.string().min(2, "Informe seu nome completo."),
+  buyerName: z
+    .string()
+    .min(2, "Informe seu nome completo.")
+    .refine(isValidFullName, "Informe nome e sobrenome."),
   buyerEmail: z.string().min(1, "Informe seu e-mail.").email("E-mail inválido."),
   buyerCpfCnpj: z
     .string()
