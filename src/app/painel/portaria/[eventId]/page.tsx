@@ -5,13 +5,13 @@ import { Html5Qrcode } from "html5-qrcode";
 import { Camera, CheckCircle2, Loader2, Search, XCircle, ScanLine, CircleStop } from "lucide-react";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
-import { checkinTicket, listDoorControlTickets, lookupTicketByCode } from "@/lib/api/core-client";
+import { checkinTicket, listCheckinHistory, listDoorControlTickets, lookupTicketByCode } from "@/lib/api/core-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NotFoundState } from "@/components/not-found-state";
 import { formatDateTime } from "@/lib/format";
-import type { DoorControlTicketOutput, TicketLookupOutput } from "@/lib/types";
+import type { DoorControlTicketOutput, TicketCheckinHistoryOutput, TicketLookupOutput } from "@/lib/types";
 
 const SCANNER_ELEMENT_ID = "qr-scanner-region";
 // Depois de processar um código (sucesso ou erro), o mesmo QR físico costuma continuar no quadro
@@ -27,12 +27,14 @@ const STATUS_LABEL: Record<DoorControlTicketOutput["status"], string> = {
   VALID: "Aguardando",
   USED: "Validado",
   CANCELLED: "Cancelado",
+  TRANSFERRED: "Transferido",
 };
 
 const STATUS_VARIANT: Record<DoorControlTicketOutput["status"], "default" | "secondary" | "destructive"> = {
   VALID: "secondary",
   USED: "default",
   CANCELLED: "destructive",
+  TRANSFERRED: "destructive",
 };
 
 /** Extrai o código do ingresso tanto de uma URL completa (https://.../t/<code>) quanto do código puro. */
@@ -63,6 +65,10 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
   // undefined = ainda checando; true = dono/equipe deste evento; false = sem acesso (mostra 404).
   const [authorized, setAuthorized] = useState<boolean | undefined>(undefined);
 
+  const [view, setView] = useState<"scan" | "history">("scan");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [history, setHistory] = useState<TicketCheckinHistoryOutput[] | null>(null);
+
   const loadTickets = useCallback(
     async (q?: string) => {
       const apiResult = await listDoorControlTickets(eventId, q);
@@ -86,6 +92,22 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
     }, 300);
     return () => clearTimeout(timeout);
   }, [query, loadTickets]);
+
+  const loadHistory = useCallback(
+    async (q?: string) => {
+      const result = await listCheckinHistory(eventId, q);
+      if (result.ok) setHistory(result.data);
+    },
+    [eventId]
+  );
+
+  useEffect(() => {
+    if (view !== "history") return;
+    const timeout = setTimeout(() => {
+      loadHistory(historyQuery.trim() || undefined);
+    }, 300);
+    return () => clearTimeout(timeout);
+  }, [view, historyQuery, loadHistory]);
 
   useEffect(() => {
     if (!session || authorized !== true || !cameraRequested) return;
@@ -207,8 +229,59 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <h1 className="mb-6 text-2xl font-bold tracking-tight">Validar ingresso</h1>
+      <h1 className="mb-4 text-2xl font-bold tracking-tight">Validar ingresso</h1>
 
+      <div className="mb-6 inline-flex rounded-lg border p-1">
+        <Button
+          size="sm"
+          variant={view === "scan" ? "secondary" : "ghost"}
+          onClick={() => setView("scan")}
+        >
+          Escanear
+        </Button>
+        <Button
+          size="sm"
+          variant={view === "history" ? "secondary" : "ghost"}
+          onClick={() => setView("history")}
+        >
+          Histórico
+        </Button>
+      </div>
+
+      {view === "history" ? (
+        <div>
+          <div className="relative mb-4">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Buscar por titular ou comprador"
+              value={historyQuery}
+              onChange={(e) => setHistoryQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+
+          {history === null ? (
+            <p className="py-8 text-center text-muted-foreground">Carregando...</p>
+          ) : history.length === 0 ? (
+            <p className="py-8 text-center text-muted-foreground">Nenhuma validação encontrada.</p>
+          ) : (
+            <div className="space-y-2">
+              {history.map((entry) => (
+                <div key={entry.id} className="rounded-lg border px-3 py-2 text-sm">
+                  <p className="font-medium">
+                    {entry.holderName} <span className="text-muted-foreground">#{String(entry.sequenceInOrder).padStart(2, "0")}</span>
+                  </p>
+                  <p className="text-muted-foreground">
+                    {entry.holderName !== entry.buyerName && <>comprado por {entry.buyerName} · </>}
+                    validado em {formatDateTime(entry.usedAt)} · por {entry.validatedByName}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
       {cameraRequested && (
         <div id={SCANNER_ELEMENT_ID} className="mb-4 overflow-hidden rounded-xl border bg-black/5" />
       )}
@@ -285,7 +358,9 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
               <p className="text-sm text-muted-foreground">
                 {pendingTicket.data.status === "USED"
                   ? `Já validado${pendingTicket.data.usedAt ? " em " + formatDateTime(pendingTicket.data.usedAt) : ""}.`
-                  : "Ingresso cancelado — não é válido pra entrada."}
+                  : pendingTicket.data.status === "TRANSFERRED"
+                    ? `Este ingresso foi transferido${pendingTicket.data.transferredAt ? " em " + formatDateTime(pendingTicket.data.transferredAt) : ""} para ${pendingTicket.data.holderName ?? "outra conta"} — peça o novo QR code.`
+                    : "Ingresso cancelado — não é válido pra entrada."}
               </p>
               <Button variant="outline" onClick={resumeScanning}>
                 Escanear outro
@@ -365,6 +440,8 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
             </div>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );

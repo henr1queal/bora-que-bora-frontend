@@ -158,7 +158,7 @@ export interface BookingOutput {
   expiresAt: string;
 }
 
-export type TicketStatus = "VALID" | "USED" | "CANCELLED";
+export type TicketStatus = "VALID" | "USED" | "CANCELLED" | "TRANSFERRED";
 
 export interface TicketOutput {
   id: string;
@@ -169,6 +169,7 @@ export interface TicketOutput {
   holderName: string | null;
   status: TicketStatus;
   usedAt: string | null;
+  transferredAt: string | null;
 }
 
 export type CompanyMemberStatus = "PENDING" | "ACTIVE";
@@ -202,6 +203,15 @@ export interface DoorControlTicketOutput {
   usedAt: string | null;
 }
 
+export interface TicketCheckinHistoryOutput {
+  id: string;
+  holderName: string;
+  buyerName: string;
+  sequenceInOrder: number;
+  usedAt: string;
+  validatedByName: string;
+}
+
 export interface TicketLookupOutput {
   holderName: string | null;
   buyerName: string | null;
@@ -210,6 +220,27 @@ export interface TicketLookupOutput {
   usedAt: string | null;
   sequenceInOrder: number;
   totalInOrder: number;
+  transferredAt: string | null;
+}
+
+export type TicketTransferStatus = "PENDING" | "ACCEPTED" | "CANCELLED" | "EXPIRED";
+
+export interface TicketTransferOutput {
+  id: string;
+  originalTicketId: string;
+  recipientEmail: string;
+  status: TicketTransferStatus;
+  expiresAt: string;
+}
+
+export interface TicketTransferDetailsOutput {
+  eventName: string | null;
+  ticketTypeName: string | null;
+  recipientEmail: string;
+  recipientHasAccount: boolean;
+  status: TicketTransferStatus;
+  expired: boolean;
+  canAccept: boolean;
 }
 
 export interface UserAdminOutput {

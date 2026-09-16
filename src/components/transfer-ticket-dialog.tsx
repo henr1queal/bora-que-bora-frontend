@@ -5,8 +5,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Pencil } from "lucide-react";
-import { updateTicketHolderName } from "@/lib/api/core-client";
+import { Send } from "lucide-react";
+import { initiateTicketTransfer } from "@/lib/api/core-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,76 +19,71 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { isValidFullName } from "@/lib/validation/full-name";
 
 const schema = z.object({
-  holderName: z
-    .string()
-    .min(1, "Informe o nome de quem vai usar o ingresso.")
-    .refine(isValidFullName, "Informe nome e sobrenome."),
+  recipientEmail: z.string().min(1, "Informe o e-mail de quem vai receber.").email("E-mail inválido."),
 });
 
 type FormValues = z.infer<typeof schema>;
 
-export function EditTicketHolderDialog({
-  ticketId,
-  currentHolderName,
-  onChanged,
-}: {
-  ticketId: string;
-  currentHolderName: string;
-  onChanged: (holderName: string) => void;
-}) {
+/**
+ * Substitui a antiga edição de texto livre do titular — repassar um ingresso agora exige que a
+ * outra pessoa tenha (ou crie) conta e aceite explicitamente, pra ninguém conseguir simplesmente
+ * reverter o nome depois de "vender" o ingresso por fora.
+ */
+export function TransferTicketDialog({ ticketId, onInitiated }: { ticketId: string; onInitiated: () => void }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: { holderName: currentHolderName },
-  });
+  } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   async function onSubmit(values: FormValues) {
     setIsSubmitting(true);
-    const result = await updateTicketHolderName(ticketId, values.holderName);
+    const result = await initiateTicketTransfer(ticketId, values.recipientEmail);
     setIsSubmitting(false);
 
     if (!result.ok) {
       toast.error(result.message);
       return;
     }
-    toast.success("Titular do ingresso atualizado.");
-    onChanged(result.data.holderName ?? values.holderName);
+    toast.success("Convite enviado! A pessoa recebe um e-mail para aceitar.");
+    reset();
     setOpen(false);
+    onInitiated();
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button type="button" className="inline-flex items-center gap-1 text-muted-foreground hover:underline">
-          <Pencil className="size-3.5" />
-          Editar
+          <Send className="size-3.5" />
+          Transferir
         </button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Alterar titular do ingresso</DialogTitle>
+          <DialogTitle>Transferir ingresso para outra conta</DialogTitle>
           <DialogDescription>
-            O nome de quem vai entrar no evento com este ingresso. Só é possível alterar antes do check-in.
+            A pessoa precisa ter (ou criar) uma conta com este e-mail e aceitar explicitamente antes da
+            titularidade mudar de verdade. Só é possível transferir antes do check-in.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="holderName">Nome do titular</Label>
-            <Input id="holderName" placeholder="Nome e sobrenome" {...register("holderName")} />
-            {errors.holderName && <p className="text-sm text-destructive">{errors.holderName.message}</p>}
+            <Label htmlFor="recipientEmail">E-mail de quem vai receber</Label>
+            <Input id="recipientEmail" type="email" placeholder="nome@email.com" {...register("recipientEmail")} />
+            {errors.recipientEmail && (
+              <p className="text-sm text-destructive">{errors.recipientEmail.message}</p>
+            )}
           </div>
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Salvando..." : "Salvar"}
+              {isSubmitting ? "Enviando..." : "Enviar convite"}
             </Button>
           </DialogFooter>
         </form>

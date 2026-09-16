@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -33,7 +33,16 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterForm />
+    </Suspense>
+  );
+}
+
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { setSession } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,7 +50,10 @@ export default function RegisterPage() {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<FormValues>({ resolver: zodResolver(schema) });
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: searchParams.get("email") ?? "" },
+  });
 
   async function onSubmit(values: FormValues) {
     setIsSubmitting(true);
@@ -55,7 +67,7 @@ export default function RegisterPage() {
 
     setSession(result.data);
     toast.success(`Conta criada! Bem-vindo(a), ${result.data.name.split(" ")[0]}.`);
-    router.push("/");
+    router.push(searchParams.get("redirect") || "/");
   }
 
   return (

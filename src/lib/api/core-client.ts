@@ -17,8 +17,11 @@ import type {
   OrderOutput,
   Page,
   PlatformStatsOutput,
+  TicketCheckinHistoryOutput,
   TicketLookupOutput,
   TicketOutput,
+  TicketTransferDetailsOutput,
+  TicketTransferOutput,
   TicketTypeOutput,
   UserAdminOutput,
 } from "../types";
@@ -256,8 +259,28 @@ export function listOrderTickets(orderId: string): Promise<ApiResult<TicketOutpu
   return request<TicketOutput[]>(`/orders/${orderId}/tickets`);
 }
 
-export function updateTicketHolderName(ticketId: string, holderName: string): Promise<ApiResult<TicketOutput>> {
-  return request<TicketOutput>(`/tickets/${ticketId}/holder-name`, { method: "PATCH", body: { holderName } });
+/** Ingressos recebidos por transferência de outra conta — não pertencem a nenhum pedido meu. */
+export function listReceivedTickets(): Promise<ApiResult<TicketOutput[]>> {
+  return request<TicketOutput[]>("/tickets/me/received");
+}
+
+export function initiateTicketTransfer(
+  ticketId: string,
+  recipientEmail: string
+): Promise<ApiResult<TicketTransferOutput>> {
+  return request<TicketTransferOutput>(`/tickets/${ticketId}/transfer`, { method: "POST", body: { recipientEmail } });
+}
+
+export function getTicketTransferDetails(token: string): Promise<ApiResult<TicketTransferDetailsOutput>> {
+  return request<TicketTransferDetailsOutput>(`/ticket-transfers/${token}`);
+}
+
+export function acceptTicketTransfer(token: string): Promise<ApiResult<void>> {
+  return request<void>(`/ticket-transfers/${token}/accept`, { method: "POST" });
+}
+
+export function cancelTicketTransfer(token: string): Promise<ApiResult<void>> {
+  return request<void>(`/ticket-transfers/${token}/cancel`, { method: "POST" });
 }
 
 /**
@@ -314,6 +337,14 @@ export function listDoorControlTickets(
 ): Promise<ApiResult<DoorControlTicketOutput[]>> {
   const qs = query ? `?q=${encodeURIComponent(query)}` : "";
   return request<DoorControlTicketOutput[]>(`/events/${eventId}/door-control${qs}`);
+}
+
+export function listCheckinHistory(
+  eventId: string,
+  query?: string
+): Promise<ApiResult<TicketCheckinHistoryOutput[]>> {
+  const qs = query ? `?q=${encodeURIComponent(query)}` : "";
+  return request<TicketCheckinHistoryOutput[]>(`/events/${eventId}/checkin-history${qs}`);
 }
 
 // ---------- Admin (ROOT) ----------
