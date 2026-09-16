@@ -30,11 +30,24 @@ const STATUS_LABEL: Record<DoorControlTicketOutput["status"], string> = {
   TRANSFERRED: "Transferido",
 };
 
-const STATUS_VARIANT: Record<DoorControlTicketOutput["status"], "default" | "secondary" | "destructive"> = {
-  VALID: "secondary",
-  USED: "default",
-  CANCELLED: "destructive",
-  TRANSFERRED: "destructive",
+// Cores fortes e inequívocas — a portaria é um ambiente tumultuado, sem tempo pra ler o texto do
+// badge com calma. Na lista histórica (quem já passou), verde = validado com sucesso.
+const DOOR_CONTROL_BADGE_CLASS: Record<DoorControlTicketOutput["status"], string> = {
+  VALID: "gap-1 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400",
+  USED: "gap-1 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400",
+  CANCELLED: "gap-1 border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400",
+  TRANSFERRED: "gap-1 border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400",
+};
+
+// No resultado de um SCAN, "já usado" não é uma confirmação de sucesso — é um alerta de possível
+// reentrada indevida (a pessoa já passou antes, ou alguém tentando repetir o mesmo QR/ingresso). Por
+// isso aqui USED é âmbar (mesma cor de "aguardando"), não verde — o verde fica só pra "acabei de
+// validar agora" (o card de `lastResult`, que já é verde forte à parte).
+const SCAN_RESULT_BADGE_CLASS: Record<DoorControlTicketOutput["status"], string> = {
+  VALID: "gap-1 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400",
+  USED: "gap-1 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400",
+  CANCELLED: "gap-1 border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400",
+  TRANSFERRED: "gap-1 border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400",
 };
 
 /** Extrai o código do ingresso tanto de uma URL completa (https://.../t/<code>) quanto do código puro. */
@@ -138,7 +151,6 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
       scannerRef.current = null;
       setCameraStarted(false);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, authorized, cameraRequested]);
 
   /**
@@ -288,13 +300,23 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
 
       <div className="mb-4">
         {!cameraRequested ? (
-          <Button variant="outline" className="gap-1.5" onClick={() => setCameraRequested(true)}>
-            <ScanLine className="size-4" />
+          <Button
+            variant="outline"
+            size="lg"
+            className="h-14 w-full gap-2 text-base"
+            onClick={() => setCameraRequested(true)}
+          >
+            <ScanLine className="size-5" />
             Iniciar leitura por câmera
           </Button>
         ) : cameraStarted ? (
-          <Button variant="outline" className="gap-1.5" onClick={() => setCameraRequested(false)}>
-            <CircleStop className="size-4" />
+          <Button
+            variant="outline"
+            size="lg"
+            className="h-14 w-full gap-2 text-base"
+            onClick={() => setCameraRequested(false)}
+          >
+            <CircleStop className="size-5" />
             Parar câmera
           </Button>
         ) : (
@@ -339,7 +361,7 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
                 <p className="text-xs text-muted-foreground">comprado por {pendingTicket.data.buyerName}</p>
               )}
             </div>
-            <Badge variant={STATUS_VARIANT[pendingTicket.data.status]}>
+            <Badge variant="outline" className={SCAN_RESULT_BADGE_CLASS[pendingTicket.data.status]}>
               {STATUS_LABEL[pendingTicket.data.status]}
             </Badge>
           </div>
@@ -436,7 +458,9 @@ export default function PortariaEventoPage({ params }: { params: Promise<{ event
                   {ticket.usedAt && <> · validado em {formatDateTime(ticket.usedAt)}</>}
                 </p>
               </div>
-              <Badge variant={STATUS_VARIANT[ticket.status]}>{STATUS_LABEL[ticket.status]}</Badge>
+              <Badge variant="outline" className={DOOR_CONTROL_BADGE_CLASS[ticket.status]}>
+                {STATUS_LABEL[ticket.status]}
+              </Badge>
             </div>
           ))}
         </div>
