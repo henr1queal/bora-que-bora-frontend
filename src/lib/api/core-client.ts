@@ -7,6 +7,9 @@ import type {
   BatchOutput,
   BrazilianState,
   CompanyOutput,
+  CouponOutput,
+  CouponValidationOutput,
+  DiscountType,
   DoorControlTicketOutput,
   EventOutput,
   EventStaffOutput,
@@ -22,6 +25,7 @@ import type {
   TicketOutput,
   TicketTransferDetailsOutput,
   TicketTransferOutput,
+  ReferrerOutput,
   TicketTypeOutput,
   UserAdminOutput,
 } from "../types";
@@ -146,6 +150,7 @@ export interface EventFormInput {
   refundCutoffHours: number;
   holderNameChangeEnabled: boolean;
   holderNameChangeCutoffHours: number | null;
+  endsAt: string | null;
 }
 
 export function getEventAuthed(id: string): Promise<ApiResult<EventOutput>> {
@@ -182,6 +187,65 @@ export function closeEventGates(id: string): Promise<ApiResult<EventOutput>> {
 
 export function closeEventSales(id: string): Promise<ApiResult<void>> {
   return request<void>(`/events/${id}/close-sales`, { method: "POST" });
+}
+
+export function endEvent(id: string): Promise<ApiResult<EventOutput>> {
+  return request<EventOutput>(`/events/${id}/end`, { method: "POST" });
+}
+
+// ---------- Cupons ----------
+
+export interface CouponInput {
+  code: string;
+  discountType: DiscountType;
+  discountValue: string;
+  maxUses: number | null;
+  active: boolean;
+}
+
+export function listCoupons(eventId: string): Promise<ApiResult<CouponOutput[]>> {
+  return request<CouponOutput[]>(`/events/${eventId}/coupons`);
+}
+
+export function createCoupon(eventId: string, input: CouponInput): Promise<ApiResult<CouponOutput>> {
+  return request<CouponOutput>(`/events/${eventId}/coupons`, { method: "POST", body: input });
+}
+
+export function updateCoupon(
+  eventId: string,
+  couponId: string,
+  input: CouponInput
+): Promise<ApiResult<CouponOutput>> {
+  return request<CouponOutput>(`/events/${eventId}/coupons/${couponId}`, { method: "PATCH", body: input });
+}
+
+export function validateCoupon(eventId: string, code: string): Promise<ApiResult<CouponValidationOutput>> {
+  return request<CouponValidationOutput>(`/events/${eventId}/coupons/validate?code=${encodeURIComponent(code)}`);
+}
+
+// ---------- Divulgadores ----------
+
+export interface ReferrerInput {
+  name: string;
+  email: string;
+  commissionPercentage: string;
+  active: boolean;
+}
+
+export function listReferrers(eventId: string): Promise<ApiResult<ReferrerOutput[]>> {
+  return request<ReferrerOutput[]>(`/events/${eventId}/referrers`);
+}
+
+export function createReferrer(eventId: string, input: ReferrerInput): Promise<ApiResult<ReferrerOutput>> {
+  return request<ReferrerOutput>(`/events/${eventId}/referrers`, { method: "POST", body: input });
+}
+
+export function updateReferrer(
+  eventId: string,
+  referrerId: string,
+  input: ReferrerInput
+): Promise<ApiResult<ReferrerOutput>> {
+  return request<ReferrerOutput>(`/events/${eventId}/referrers/${referrerId}`, { method: "PATCH", body: input });
 }
 
 export function uploadEventImage(id: string, file: File): Promise<ApiResult<EventOutput>> {

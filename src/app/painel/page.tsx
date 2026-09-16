@@ -191,7 +191,10 @@ export default function ProducerDashboardPage() {
                   {formatDateLong(event.startsAt)} · {event.city}/{event.state}
                 </p>
               </div>
-              <Badge variant={EVENT_STATUS_VARIANT[event.status]}>{EVENT_STATUS_LABEL[event.status]}</Badge>
+              <div className="flex gap-1.5">
+                <Badge variant={EVENT_STATUS_VARIANT[event.status]}>{EVENT_STATUS_LABEL[event.status]}</Badge>
+                {event.endedAt && <Badge variant="secondary">Encerrado</Badge>}
+              </div>
             </Link>
           ))}
         </div>

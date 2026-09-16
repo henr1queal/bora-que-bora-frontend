@@ -34,6 +34,8 @@ export function EventStatsCard({ eventId }: { eventId: string }) {
     { label: "Pedidos aguardando pagamento", value: stats.ordersPending.toString() },
     { label: "Já recebido", value: formatCurrencyBRL(stats.amountReceived) },
     { label: "A receber (pedidos pendentes)", value: formatCurrencyBRL(stats.amountPending) },
+    { label: "Pedidos pagos com cupom", value: stats.ordersWithCoupon.toString() },
+    { label: "Total descontado em cupons", value: formatCurrencyBRL(stats.totalDiscountAmount) },
   ];
 
   return (

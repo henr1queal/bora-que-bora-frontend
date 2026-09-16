@@ -8,10 +8,15 @@ import { useAuth } from "@/components/auth/auth-context";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { EventForm } from "@/components/producer/event-form";
+import type { EventDetailsInput } from "@/components/producer/event-form";
+import { EventSettingsForm } from "@/components/producer/event-settings-form";
+import type { EventSettingsInput } from "@/components/producer/event-settings-form";
 import { EventImageUploader } from "@/components/producer/event-image-uploader";
 import { EventOrdersList } from "@/components/producer/event-orders-list";
 import { EventStatsCard } from "@/components/producer/event-stats-card";
 import { EventStaffCard } from "@/components/producer/event-staff-card";
+import { EventCouponsCard } from "@/components/producer/event-coupons-card";
+import { EventReferrersCard } from "@/components/producer/event-referrers-card";
 import { NotFoundState } from "@/components/not-found-state";
 import { TypeToConfirmDialog } from "@/components/type-to-confirm-dialog";
 import { CreateTicketTypeForm } from "@/components/producer/create-ticket-type-form";
@@ -20,6 +25,7 @@ import {
   cancelEvent,
   closeEventGates,
   closeEventSales,
+  endEvent,
   getCompany,
   getEventAuthed,
   listTicketTypesAuthed,
@@ -28,20 +34,13 @@ import {
   updateEvent,
 } from "@/lib/api/core-client";
 import { revalidateTagClient } from "@/lib/revalidate-client";
+import { formatDateTime } from "@/lib/format";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { TabsContent } from "@/components/ui/tabs";
+import { EventTabs } from "@/components/producer/event-tabs";
 import type { EventFormInput } from "@/lib/api/core-client";
 import { AGE_RATING_COLORS, AGE_RATING_LABELS } from "@/lib/types";
 import type { EventOutput, EventStatus, TicketTypeOutput } from "@/lib/types";
@@ -64,8 +63,9 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
-  const [isCancelling, setIsCancelling] = useState(false);
   const [isTogglingGates, setIsTogglingGates] = useState(false);
+  const [isEnding, setIsEnding] = useState(false);
+  const [activeTab, setActiveTab] = useState("detalhes");
 
   const load = useCallback(async () => {
     if (!authSession) return;
@@ -122,6 +122,48 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
     toast.success("Evento atualizado.");
   }
 
+  // EventForm e EventSettingsForm editam metades diferentes do mesmo EventFormInput — PUT
+  // /events/{id} substitui o registro inteiro, então cada um completa a outra metade com o que já
+  // está salvo (não editado naquele formulário).
+  async function handleUpdateDetails(input: EventDetailsInput) {
+    if (!event) return;
+    await handleUpdate({
+      ...input,
+      refundCutoffHours: event.refundCutoffHours,
+      holderNameChangeEnabled: event.holderNameChangeEnabled,
+      holderNameChangeCutoffHours: event.holderNameChangeCutoffHours,
+      endsAt: event.endsAt,
+    });
+  }
+
+  async function handleUpdateSettings(input: EventSettingsInput) {
+    if (!event || !event.ageRating) return;
+    await handleUpdate({
+      name: event.name,
+      description: event.description,
+      state: event.state,
+      city: event.city,
+      street: event.street,
+      startsAt: event.startsAt,
+      ageRating: event.ageRating,
+      ...input,
+    });
+  }
+
+  async function handleEndEvent() {
+    setIsEnding(true);
+    const result = await endEvent(id);
+    setIsEnding(false);
+    if (!result.ok) {
+      toast.error(result.message);
+      return;
+    }
+    setEvent(result.data);
+    revalidateTagClient(`event:${id}`);
+    revalidateTagClient("events");
+    toast.success("Evento encerrado — o portão foi fechado.");
+  }
+
   async function handlePublish() {
     setIsPublishing(true);
     const result = await publishEvent(id);
@@ -159,9 +201,7 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
   }
 
   async function handleCancel() {
-    setIsCancelling(true);
     const result = await cancelEvent(id);
-    setIsCancelling(false);
     if (!result.ok) {
       toast.error(result.message);
       return;
@@ -190,6 +230,7 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
           >
             {STATUS_LABEL[event.status]}
           </Badge>
+          {event.endedAt && <Badge variant="secondary">Encerrado</Badge>}
           {event.ageRating && (
             <Badge className={AGE_RATING_COLORS[event.ageRating]}>{AGE_RATING_LABELS[event.ageRating]}</Badge>
           )}
@@ -217,28 +258,19 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
             </Button>
           )}
           {event.status !== "CANCELLED" && (
-            <Dialog>
-              <DialogTrigger asChild>
+            <TypeToConfirmDialog
+              trigger={
                 <Button variant="destructive" size="sm">
                   Cancelar evento
                 </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Cancelar este evento?</DialogTitle>
-                  <DialogDescription>
-                    Isso estorna automaticamente todos os pedidos já pagos (o split com sua conta também é
-                    revertido) e cancela os pedidos ainda aguardando pagamento, de forma assíncrona. Essa
-                    ação não pode ser desfeita pelo painel.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                  <Button variant="destructive" onClick={handleCancel} disabled={isCancelling}>
-                    {isCancelling ? "Cancelando..." : "Sim, cancelar evento"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+              }
+              title="Cancelar este evento?"
+              description="Isso estorna automaticamente todos os pedidos já pagos (o split com sua conta também é revertido) e cancela os pedidos ainda aguardando pagamento, de forma assíncrona. Essa ação não pode ser desfeita pelo painel."
+              confirmPhrase="Cancelar evento"
+              confirmLabel="Sim, cancelar evento"
+              busyLabel="Cancelando..."
+              onConfirm={handleCancel}
+            />
           )}
         </div>
       </div>
@@ -294,48 +326,67 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
             <CardTitle className="text-base">Controle do evento</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">
-            <Button
-              size="sm"
-              variant={event.gatesOpen ? "outline" : "default"}
-              className="gap-1.5"
-              onClick={handleToggleGates}
-              disabled={isTogglingGates}
-            >
-              {event.gatesOpen ? <DoorClosed className="size-4" /> : <DoorOpen className="size-4" />}
-              {isTogglingGates ? "Aguarde..." : event.gatesOpen ? "Fechar portões" : "Abrir portões"}
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              {event.gatesOpen
-                ? "Portões abertos — a portaria já pode validar ingressos."
-                : "Portões fechados — a portaria não consegue validar ingressos até você abrir."}
-            </span>
-
-            <TypeToConfirmDialog
-              trigger={
-                <Button size="sm" variant="destructive" className="ml-auto">
-                  Encerrar vendas
+            {event.endedAt ? (
+              <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Lock className="size-4 shrink-0" />
+                Evento encerrado em {formatDateTime(event.endedAt)} — portão fechado permanentemente.
+              </span>
+            ) : (
+              <>
+                <Button
+                  size="sm"
+                  variant={event.gatesOpen ? "outline" : "default"}
+                  className="gap-1.5"
+                  onClick={handleToggleGates}
+                  disabled={isTogglingGates}
+                >
+                  {event.gatesOpen ? <DoorClosed className="size-4" /> : <DoorOpen className="size-4" />}
+                  {isTogglingGates ? "Aguarde..." : event.gatesOpen ? "Fechar portões" : "Abrir portões"}
                 </Button>
-              }
-              title="Encerrar vendas deste evento?"
-              description="Nenhum ingresso novo poderá ser reservado a partir de agora, mesmo que ainda haja unidades disponíveis. Ingressos já comprados continuam válidos. Essa ação não pode ser desfeita pelo painel."
-              confirmPhrase="Encerrar vendas"
-              confirmLabel="Confirmar encerramento"
-              busyLabel="Encerrando..."
-              onConfirm={handleCloseSales}
-            />
+                <span className="text-sm text-muted-foreground">
+                  {event.gatesOpen
+                    ? "Portões abertos — a portaria já pode validar ingressos."
+                    : "Portões fechados — a portaria não consegue validar ingressos até você abrir."}
+                </span>
+
+                <div className="ml-auto flex gap-2">
+                  <TypeToConfirmDialog
+                    trigger={
+                      <Button size="sm" variant="destructive">
+                        Encerrar vendas
+                      </Button>
+                    }
+                    title="Encerrar vendas deste evento?"
+                    description="Nenhum ingresso novo poderá ser reservado a partir de agora, mesmo que ainda haja unidades disponíveis. Ingressos já comprados continuam válidos. Essa ação não pode ser desfeita pelo painel."
+                    confirmPhrase="Encerrar vendas"
+                    confirmLabel="Confirmar encerramento"
+                    busyLabel="Encerrando..."
+                    onConfirm={handleCloseSales}
+                  />
+                  <Button size="sm" variant="destructive" onClick={handleEndEvent} disabled={isEnding}>
+                    {isEnding ? "Encerrando..." : "Encerrar evento"}
+                  </Button>
+                </div>
+              </>
+            )}
           </CardContent>
         </Card>
       )}
 
-      <Tabs defaultValue="detalhes">
-        <TabsList className="mb-6">
-          <TabsTrigger value="detalhes">Detalhes</TabsTrigger>
-          <TabsTrigger value="estatisticas">Estatísticas</TabsTrigger>
-          <TabsTrigger value="ingressos">Ingressos</TabsTrigger>
-          <TabsTrigger value="compradores">Compradores</TabsTrigger>
-          <TabsTrigger value="equipe">Equipe</TabsTrigger>
-        </TabsList>
-
+      <EventTabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        tabs={[
+          { value: "detalhes", label: "Detalhes" },
+          { value: "estatisticas", label: "Estatísticas" },
+          { value: "ingressos", label: "Ingressos" },
+          { value: "compradores", label: "Compradores" },
+          { value: "equipe", label: "Equipe" },
+          { value: "cupons", label: "Cupons" },
+          { value: "divulgadores", label: "Divulgadores" },
+          { value: "configuracoes", label: "Configurações" },
+        ]}
+      >
         <TabsContent value="estatisticas">
           <EventStatsCard eventId={id} />
         </TabsContent>
@@ -368,11 +419,8 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
                   street: event.street,
                   startsAt: event.startsAt,
                   ageRating: event.ageRating,
-                  refundCutoffHours: event.refundCutoffHours,
-                  holderNameChangeEnabled: event.holderNameChangeEnabled,
-                  holderNameChangeCutoffHours: event.holderNameChangeCutoffHours,
                 }}
-                onSubmit={handleUpdate}
+                onSubmit={handleUpdateDetails}
                 submitLabel="Salvar alterações"
                 startsAtLocked={event.status !== "DRAFT"}
               />
@@ -429,7 +477,48 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
             </CardContent>
           </Card>
         </TabsContent>
-      </Tabs>
+
+        <TabsContent value="cupons">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Cupons de desconto</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <EventCouponsCard eventId={id} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="divulgadores">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Divulgadores</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <EventReferrersCard eventId={id} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="configuracoes">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Configurações do evento</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <EventSettingsForm
+                defaultValues={{
+                  refundCutoffHours: event.refundCutoffHours,
+                  holderNameChangeEnabled: event.holderNameChangeEnabled,
+                  holderNameChangeCutoffHours: event.holderNameChangeCutoffHours,
+                  endsAt: event.endsAt,
+                }}
+                onSubmit={handleUpdateSettings}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </EventTabs>
     </div>
   );
 }

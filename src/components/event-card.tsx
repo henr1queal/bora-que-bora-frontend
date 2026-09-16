@@ -34,9 +34,16 @@ export function EventCard({ event }: { event: EventOutput }) {
           />
         )}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.25),transparent_60%)]" />
-        <Badge variant="secondary" className="relative bg-white/95 text-foreground shadow-sm">
-          {event.state}
-        </Badge>
+        <div className="relative flex gap-1.5">
+          <Badge variant="secondary" className="bg-white/95 text-foreground shadow-sm">
+            {event.state}
+          </Badge>
+          {event.endedAt && (
+            <Badge variant="secondary" className="bg-white/95 text-foreground shadow-sm">
+              Encerrado
+            </Badge>
+          )}
+        </div>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="line-clamp-2 font-semibold leading-snug transition-colors group-hover:text-primary">

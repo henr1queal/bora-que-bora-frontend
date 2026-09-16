@@ -90,6 +90,8 @@ export interface EventOutput {
   refundCutoffHours: number;
   holderNameChangeEnabled: boolean;
   holderNameChangeCutoffHours: number | null;
+  endsAt: string | null;
+  endedAt: string | null;
 }
 
 export interface EventStatsOutput {
@@ -98,6 +100,8 @@ export interface EventStatsOutput {
   ordersPending: number;
   amountReceived: string;
   amountPending: string;
+  ordersWithCoupon: number;
+  totalDiscountAmount: string;
 }
 
 /** Só ROOT — faturamento da plataforma inteira, sempre baseado em pedidos PAID. */
@@ -149,6 +153,40 @@ export interface OrderOutput {
   buyerEmail: string | null;
   createdAt: string;
   refundCutoffHours: number | null;
+  couponCode: string | null;
+  discountAmount: string;
+}
+
+export type DiscountType = "PERCENTAGE" | "FIXED";
+
+export interface CouponOutput {
+  id: string;
+  eventId: string;
+  code: string;
+  discountType: DiscountType;
+  discountValue: string;
+  maxUses: number | null;
+  usesCount: number;
+  active: boolean;
+}
+
+export interface CouponValidationOutput {
+  valid: boolean;
+  message: string;
+  discountType: DiscountType | null;
+  discountValue: string | null;
+}
+
+export interface ReferrerOutput {
+  id: string;
+  eventId: string;
+  name: string;
+  email: string;
+  commissionPercentage: string;
+  code: string;
+  active: boolean;
+  paidOrders: number;
+  totalCommissionAmount: string;
 }
 
 export interface BookingOutput {

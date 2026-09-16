@@ -6,9 +6,9 @@ import { useAuth } from "@/components/auth/auth-context";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { EventForm } from "@/components/producer/event-form";
+import type { EventDetailsInput } from "@/components/producer/event-form";
 import { createEvent } from "@/lib/api/core-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { EventFormInput } from "@/lib/api/core-client";
 
 export default function NewEventPage() {
   const session = useRequireSession();
@@ -25,8 +25,16 @@ export default function NewEventPage() {
     );
   }
 
-  async function handleSubmit(input: EventFormInput) {
-    const result = await createEvent(input);
+  async function handleSubmit(input: EventDetailsInput) {
+    // Políticas de estorno/titularidade e encerramento automático usam o mesmo padrão do backend
+    // (Event.java) — quem quiser algo diferente do default ajusta depois na aba "Configurações".
+    const result = await createEvent({
+      ...input,
+      refundCutoffHours: 48,
+      holderNameChangeEnabled: true,
+      holderNameChangeCutoffHours: null,
+      endsAt: null,
+    });
     if (!result.ok) {
       toast.error(result.message);
       return;
