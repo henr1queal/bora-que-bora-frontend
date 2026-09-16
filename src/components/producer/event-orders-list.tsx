@@ -60,7 +60,7 @@ export function EventOrdersList({ eventId }: { eventId: string }) {
           </div>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>
-              {order.quantity}x ingresso · {formatCurrencyBRL(order.totalAmount)}
+              {order.quantity}x {order.ticketTypeName ?? "ingresso"} · {formatCurrencyBRL(order.totalAmount)}
             </span>
             <span>{formatDateTime(order.createdAt)}</span>
           </div>
