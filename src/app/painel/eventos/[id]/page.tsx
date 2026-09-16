@@ -253,6 +253,14 @@ export default function ManageEventPage({ params }: { params: Promise<{ id: stri
             </Button>
           )}
           {event.status === "DRAFT" && (
+            <Button variant="outline" size="sm" asChild className="gap-1.5">
+              <Link href={`/painel/eventos/${event.id}/preview`}>
+                Ver como rascunho
+                <ExternalLink className="size-3.5" />
+              </Link>
+            </Button>
+          )}
+          {event.status === "DRAFT" && (
             <Button size="sm" onClick={handlePublish} disabled={isPublishing}>
               {isPublishing ? "Enviando..." : "Enviar para aprovação"}
             </Button>
