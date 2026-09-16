@@ -221,6 +221,8 @@ export interface TicketOutput {
   status: TicketStatus;
   usedAt: string | null;
   transferredAt: string | null;
+  // Já resolvido pelo backend (nunca expõe o ID de outra conta) — só usar isso pra decidir ações.
+  mine: boolean;
 }
 
 export type CompanyMemberStatus = "PENDING" | "ACTIVE";
