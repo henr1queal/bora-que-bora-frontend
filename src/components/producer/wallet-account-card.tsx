@@ -302,6 +302,7 @@ function WalletVerificationSection({
   }
 
   if (verification?.status === "PENDING_CHECKOUT" || verification?.status === "AWAITING_PAYMENT") {
+    const hasCheckoutUrl = !!verification.checkoutUrl;
     return (
       <div className="space-y-2">
         <Badge
@@ -309,23 +310,35 @@ function WalletVerificationSection({
           className="gap-1 border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-400"
         >
           <ShieldAlert className="size-3.5" />
-          Aguardando pagamento de teste
+          {hasCheckoutUrl ? "Aguardando pagamento de teste" : "Gerando cobrança de teste..."}
         </Badge>
-        <p className="text-xs text-muted-foreground">
-          Pague a cobrança de {formatCurrencyBRL(verification.amount)} pra confirmar o recebimento — o
-          valor volta pra você automaticamente logo em seguida.
-        </p>
-        {verification.checkoutUrl && (
-          <a
-            href={verification.checkoutUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
-          >
-            Pagar cobrança de teste
-            <ExternalLink className="size-3.5" />
-          </a>
+        {hasCheckoutUrl ? (
+          <>
+            <p className="text-xs text-muted-foreground">
+              Pague a cobrança de {formatCurrencyBRL(verification.amount)} pra confirmar o recebimento
+              — o valor volta pra você automaticamente logo em seguida.
+            </p>
+            <a
+              href={verification.checkoutUrl ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+            >
+              Pagar cobrança de teste
+              <ExternalLink className="size-3.5" />
+            </a>
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            Só um instante — preparando a cobrança de teste. Se isso não mudar em menos de um minuto,
+            tente de novo abaixo.
+          </p>
         )}
+        <div>
+          <Button type="button" variant="ghost" size="sm" onClick={handleTest} disabled={isRequesting}>
+            {isRequesting ? "Gerando cobrança de teste..." : "Cancelar e tentar de novo"}
+          </Button>
+        </div>
       </div>
     );
   }
