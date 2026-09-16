@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -34,6 +34,9 @@ type FormValues = z.infer<typeof schema>;
 export function TransferTicketDialog({ ticketId, onInitiated }: { ticketId: string; onInitiated: () => void }) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Trava síncrona — o estado do React só reflete no DOM (disabled do botão) depois de um ciclo de
+  // render, então um duplo clique/duplo Enter bem rápido escapava e mandava 2 convites (2 e-mails).
+  const submittingRef = useRef(false);
 
   const {
     register,
@@ -57,6 +60,21 @@ export function TransferTicketDialog({ ticketId, onInitiated }: { ticketId: stri
     onInitiated();
   }
 
+  // Só essa função lê/grava o ref (nunca uma função repassada pro handleSubmit do react-hook-form)
+  // — evitar o padrão que a regra react-hooks/refs rejeita ("ref lido durante o render").
+  async function onFormSubmit(e: FormEvent) {
+    if (submittingRef.current) {
+      e.preventDefault();
+      return;
+    }
+    submittingRef.current = true;
+    try {
+      await handleSubmit(onSubmit)(e);
+    } finally {
+      submittingRef.current = false;
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -73,7 +91,7 @@ export function TransferTicketDialog({ ticketId, onInitiated }: { ticketId: stri
             titularidade mudar de verdade. Só é possível transferir antes do check-in.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={onFormSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="recipientEmail">E-mail de quem vai receber</Label>
             <Input id="recipientEmail" type="email" placeholder="nome@email.com" {...register("recipientEmail")} />
