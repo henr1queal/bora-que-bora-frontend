@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, PartyPopper } from "lucide-react";
 import { useRequireSession } from "@/components/auth/require-session";
 import { AuthRedirecting } from "@/components/auth/auth-redirecting";
+import { cn } from "@/lib/utils";
 import { listMyOrders, requestRefund } from "@/lib/api/core-client";
+import { consumeCheckoutOrders } from "@/lib/checkout-return";
 import { OrderTicketsList } from "@/components/order-tickets-list";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -39,6 +42,13 @@ export default function OrdersPage() {
   const [refundingId, setRefundingId] = useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [refundDialogOrderId, setRefundDialogOrderId] = useState<string | null>(null);
+  const [highlightedOrderIds, setHighlightedOrderIds] = useState<string[]>([]);
+
+  // Só existe porque a Asaas não devolve o pedido específico no retorno do pagamento — ver
+  // src/lib/checkout-return.ts. Lido (e limpo) uma única vez, na primeira montagem da página.
+  useEffect(() => {
+    setHighlightedOrderIds(consumeCheckoutOrders());
+  }, []);
 
   useEffect(() => {
     if (!session) return;
@@ -66,9 +76,25 @@ export default function OrdersPage() {
 
   if (!session) return <AuthRedirecting />;
 
+  const highlightedSet = new Set(highlightedOrderIds);
+  const sortedContent = pageData
+    ? [...pageData.content].sort((a, b) => Number(highlightedSet.has(b.id)) - Number(highlightedSet.has(a.id)))
+    : [];
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <h1 className="mb-6 text-2xl font-bold tracking-tight">Meus pedidos</h1>
+
+      {highlightedOrderIds.length > 0 && (
+        <Alert className="mb-6 border-primary/40 bg-primary/5">
+          <PartyPopper className="size-4" />
+          <AlertTitle>Pedidos desta compra</AlertTitle>
+          <AlertDescription>
+            Destacamos abaixo o{highlightedOrderIds.length > 1 ? "s pedidos" : " pedido"} que você acabou
+            de fazer. Se comprou mais de um tipo de ingresso, cada tipo vira um pedido separado.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {loading && !pageData ? (
         <div className="flex justify-center py-16">
@@ -85,8 +111,14 @@ export default function OrdersPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {pageData.content.map((order) => (
-            <div key={order.id} className="rounded-xl border bg-card p-4 shadow-sm">
+          {sortedContent.map((order) => (
+            <div
+              key={order.id}
+              className={cn(
+                "rounded-xl border bg-card p-4 shadow-sm",
+                highlightedSet.has(order.id) && "border-primary ring-2 ring-primary/30"
+              )}
+            >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="text-sm text-muted-foreground">{formatDateTime(order.createdAt)}</p>
@@ -95,6 +127,11 @@ export default function OrdersPage() {
                     {order.quantity}x {order.ticketTypeName ?? "ingresso"}
                     {order.batchName && ` · ${order.batchName}`} · {formatCurrencyBRL(order.totalAmount)}
                   </p>
+                  {order.couponCode && (
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                      Cupom {order.couponCode} · -{formatCurrencyBRL(order.discountAmount)}
+                    </p>
+                  )}
                 </div>
                 <Badge variant={STATUS_VARIANT[order.status]}>{formatOrderStatus(order.status)}</Badge>
               </div>

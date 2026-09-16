@@ -8,6 +8,7 @@ import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { OrderTicketsList } from "@/components/order-tickets-list";
 import { MultiOrderProgress } from "@/components/multi-order-progress";
 import { paymentQueue } from "@/lib/cart";
+import { rememberCheckoutOrders } from "@/lib/checkout-return";
 import { formatCurrencyBRL } from "@/lib/format";
 import { useOrderSettlement } from "@/hooks/use-order-settlement";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,15 @@ export default function ProcessingPage() {
 
   const reservationId = queue?.[index];
   const { order, phase } = useOrderSettlement(reservationId, !!session);
+
+  // Guarda os pedidos desta compra assim que cada um resolve (id conhecido), pra "Meus pedidos"
+  // destacá-los quando o comprador voltar do checkout da Asaas — ver src/lib/checkout-return.ts.
+  const collectedOrderIds = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!order?.id || collectedOrderIds.current.has(order.id)) return;
+    collectedOrderIds.current.add(order.id);
+    rememberCheckoutOrders(Array.from(collectedOrderIds.current));
+  }, [order?.id]);
 
   // Assim que o pedido atual chega num status terminal (pago, não confirmado, ou demorou demais),
   // segue sozinho pro próximo da fila depois de um instante — dá tempo do comprador ver o
