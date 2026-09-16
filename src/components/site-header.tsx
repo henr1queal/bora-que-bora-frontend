@@ -14,6 +14,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { SITE_NAME } from "@/lib/constants";
 
 export function SiteHeader() {
@@ -69,6 +77,12 @@ export function SiteHeader() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
+                  <Link href="/ingressos/recebidos">
+                    <Ticket className="size-4" />
+                    Ingressos recebidos
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <Link href="/painel">
                     <Building2 className="size-4" />
                     Área da produtora
@@ -105,11 +119,50 @@ export function SiteHeader() {
               </Button>
             </>
           )}
-          <Button variant="ghost" size="icon" className="sm:hidden" asChild>
-            <Link href="/painel" aria-label="Área da produtora">
-              <Menu className="size-5" />
-            </Link>
-          </Button>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="sm:hidden" aria-label="Abrir menu">
+                <Menu className="size-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="flex flex-col">
+              <SheetHeader>
+                <SheetTitle>{SITE_NAME}</SheetTitle>
+              </SheetHeader>
+              <nav className="flex flex-col gap-1">
+                <SheetClose asChild>
+                  <Link
+                    href="/"
+                    className="rounded-md px-3 py-2 font-medium hover:bg-accent hover:text-accent-foreground"
+                  >
+                    Eventos
+                  </Link>
+                </SheetClose>
+                {!session && (
+                  <SheetClose asChild>
+                    <Link
+                      href="/entrar"
+                      className="rounded-md px-3 py-2 font-medium hover:bg-accent hover:text-accent-foreground"
+                    >
+                      Entrar
+                    </Link>
+                  </SheetClose>
+                )}
+              </nav>
+              {/* "Área da produtora" fica separada e discreta de propósito — a maioria de quem
+                  acessa o site só quer comprar ingresso, não criar/gerenciar eventos. */}
+              <div className="mt-auto border-t pt-3">
+                <SheetClose asChild>
+                  <Link
+                    href="/painel"
+                    className="block px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
+                  >
+                    Área da produtora
+                  </Link>
+                </SheetClose>
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
     </header>
