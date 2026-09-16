@@ -14,7 +14,9 @@ import { AuthRedirecting } from "@/components/auth/auth-redirecting";
 import { getCheckoutSummariesAction, type CheckoutSummary } from "@/lib/actions/checkout";
 import { checkoutAction } from "@/lib/actions/purchase";
 import { checkoutCart, paymentQueue } from "@/lib/cart";
-import { updateBuyerProfile } from "@/lib/api/core-client";
+import { updateBuyerProfile, validateCoupon } from "@/lib/api/core-client";
+import { readReferralCode } from "@/lib/referral";
+import type { CouponValidationOutput } from "@/lib/types";
 import { ReservationCountdown } from "@/components/reservation-countdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +60,9 @@ export default function CheckoutPage() {
   const [expired, setExpired] = useState(false);
   const [holderNames, setHolderNames] = useState<Record<string, string[]>>({});
   const [profileHydrated, setProfileHydrated] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationOutput | null>(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
 
   useEffect(() => {
     const cart = checkoutCart.read();
@@ -85,6 +90,21 @@ export default function CheckoutPage() {
       names[index] = value;
       return { ...prev, [reservationId]: names };
     });
+  }
+
+  async function handleApplyCoupon() {
+    if (!summaries || !couponCode.trim()) return;
+    setIsValidatingCoupon(true);
+    const result = await validateCoupon(summaries[0].eventId, couponCode.trim());
+    setIsValidatingCoupon(false);
+    if (!result.ok) {
+      toast.error(result.message);
+      setAppliedCoupon(null);
+      return;
+    }
+    setAppliedCoupon(result.data);
+    if (!result.data.valid) toast.error(result.data.message);
+    else toast.success("Cupom aplicado!");
   }
 
   const {
@@ -156,6 +176,8 @@ export default function CheckoutPage() {
           buyerPostalCode,
           buyerPhone,
           holderNames: holderNames[summary.reservationId].map((n) => n.trim()),
+          couponCode: appliedCoupon?.valid ? couponCode.trim() : undefined,
+          referrerCode: readReferralCode(summary.eventId),
         }).then((result) => ({ summary, result }))
       )
     );
@@ -208,7 +230,16 @@ export default function CheckoutPage() {
   }
 
   const total = summaries.reduce((sum, s) => sum + Number(s.unitPrice) * s.quantity, 0);
-  const serviceFee = Math.round(total * (SERVICE_FEE_PERCENTAGE / 100) * 100) / 100;
+  const discount = appliedCoupon?.valid
+    ? Math.min(
+        appliedCoupon.discountType === "PERCENTAGE"
+          ? total * (Number(appliedCoupon.discountValue) / 100)
+          : Number(appliedCoupon.discountValue),
+        total
+      )
+    : 0;
+  const discountedTotal = total - discount;
+  const serviceFee = Math.round(discountedTotal * (SERVICE_FEE_PERCENTAGE / 100) * 100) / 100;
   const eventName = summaries[0]?.eventName;
   const ageRating = summaries[0]?.ageRating;
   const earliestExpiresAt = summaries.reduce(
@@ -246,13 +277,62 @@ export default function CheckoutPage() {
             <span>Subtotal</span>
             <span>{formatCurrencyBRL(total)}</span>
           </p>
+          {discount > 0 && (
+            <p className="flex justify-between text-emerald-600 dark:text-emerald-400">
+              <span>Cupom {appliedCoupon?.valid && couponCode.trim().toUpperCase()}</span>
+              <span>-{formatCurrencyBRL(discount)}</span>
+            </p>
+          )}
           <p className="flex justify-between text-xs text-muted-foreground">
             <span>+ Taxa de serviço ({SERVICE_FEE_PERCENTAGE}%)</span>
             <span>{formatCurrencyBRL(serviceFee)}</span>
           </p>
+          <p className="flex justify-between border-t pt-2 font-semibold">
+            <span>Total</span>
+            <span>{formatCurrencyBRL(discountedTotal + serviceFee)}</span>
+          </p>
           <p className="text-xs text-muted-foreground">
             A taxa de serviço é cobrada pelo gateway de pagamento no momento da cobrança.
           </p>
+
+          <div className="flex items-end gap-2 border-t pt-3">
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="couponCode">Cupom de desconto</Label>
+              <Input
+                id="couponCode"
+                placeholder="Código do cupom"
+                value={couponCode}
+                onChange={(e) => {
+                  setCouponCode(e.target.value);
+                  setAppliedCoupon(null);
+                }}
+                disabled={!!appliedCoupon?.valid}
+              />
+            </div>
+            {appliedCoupon?.valid ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setAppliedCoupon(null);
+                  setCouponCode("");
+                }}
+              >
+                Remover
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleApplyCoupon}
+                disabled={isValidatingCoupon || !couponCode.trim()}
+              >
+                {isValidatingCoupon ? "Validando..." : "Aplicar"}
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
 

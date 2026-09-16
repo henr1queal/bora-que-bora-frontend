@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ShoppingCart, Ban, Minus, Plus, Sparkles } from "lucide-react";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { bookTicketsAction } from "@/lib/actions/purchase";
 import { checkoutCart, type ReservedLineItem } from "@/lib/cart";
+import { rememberReferralCode } from "@/lib/referral";
 import { SERVICE_FEE_PERCENTAGE } from "@/lib/constants";
 import { formatBatchStatus, formatCurrencyBRL } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,13 @@ export function PurchasePanel({
   const router = useRouter();
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [isPending, startTransition] = useTransition();
+
+  // window.location direto (não useSearchParams) — evita exigir Suspense na página do evento, que
+  // é SSR/ISR. Só precisa rodar uma vez, não reage a navegação — atribuição "last touch" por evento.
+  useEffect(() => {
+    const ref = new URLSearchParams(window.location.search).get("ref");
+    if (ref) rememberReferralCode(eventId, ref);
+  }, [eventId]);
 
   if (eventStatus === "CANCELLED") {
     return null;
